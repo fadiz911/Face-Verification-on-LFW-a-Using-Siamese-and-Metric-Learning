@@ -1,0 +1,14 @@
+# Ignore specific files
+Assignment_2.docx
+pairsDevTrain.txt
+pairsDevTest.txt
+CLAUDE.md
+~$signment_2.docx
+
+# Ignore directories
+lfw2/
+__pycache__/
+
+# Optional: ignore all Python cache files everywhere
+__pycache__/
+*.pyc
