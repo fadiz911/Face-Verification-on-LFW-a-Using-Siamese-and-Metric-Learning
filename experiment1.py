@@ -3,7 +3,7 @@
 Compares:
   1. Koch BCE       — L1 head + sigmoid + binary cross-entropy
   2. Contrastive    — Hadsell et al. (2006) with margin
-  3. Triplet        — semi-hard negative mining (FaceNet-style)
+    3. Triplet        — semi-hard negative mining
   4. Triplet-random — random triplet sampling (ablation)
 
 Fairness constraints enforced:
@@ -45,6 +45,7 @@ from src.evaluator import (
     generate_episodes,
     load_episodes,
     save_episodes,
+    select_best_threshold,
 )
 from src.model import KochBackbone, SiameseBCE, SiameseEmbedding, count_parameters
 from src.trainer import Trainer
@@ -76,7 +77,6 @@ def prepare_data(cfg: Config):
     same_train, diff_train = parse_pairs_file(cfg.train_pairs_file, cfg.data_root)
     same_test, diff_test = parse_pairs_file(cfg.test_pairs_file, cfg.data_root)
 
-    all_train = same_train + diff_train
     same_test_all = same_test + diff_test
 
     # Carve validation split (stratified: keep ratio of pos/neg)
@@ -96,11 +96,14 @@ def prepare_data(cfg: Config):
         f"test: {len(test_pairs)} pairs"
     )
 
-    # Identity map for triplet mining (from all training images)
-    identity_map = build_identity_map(cfg.data_root, same_train, diff_train)
-    logger.info(f"Triplet identity pool: {len(identity_map)} identities")
+    # Triplet sampling identities are restricted to train_pairs only.
+    identity_map = build_identity_map(cfg.data_root, train_pairs, [])
+    logger.info(f"Triplet identity pool (train only): {len(identity_map)} identities")
 
-    return train_pairs, val_pairs, test_pairs, identity_map
+    # One-shot episodes are sampled from held-out test identities.
+    test_identity_map = build_identity_map(cfg.data_root, same_test, diff_test)
+
+    return train_pairs, val_pairs, test_pairs, identity_map, test_identity_map
 
 
 # ── Model builders ────────────────────────────────────────────────────────────
@@ -170,13 +173,18 @@ def run_one(
     trainer.load_best()
 
     # ── Evaluate on test pairs ────────────────────────────────────────────────
-    _, _, test_loader = make_pair_loaders(
+    _, val_pair_loader, test_loader = make_pair_loaders(
         train_pairs, val_pairs, test_pairs,
         cfg.img_size, cfg.batch_size, cfg.num_workers,
         pin_memory=pin_memory,
     )
+
+    # Calibrate decision threshold on validation pairs, then evaluate on test.
+    val_sims, val_labels = compute_similarities(model, val_pair_loader, device)
+    threshold = select_best_threshold(val_sims, val_labels)
+
     sims, labels = compute_similarities(model, test_loader, device)
-    metrics = compute_verification_metrics(sims, labels)
+    metrics = compute_verification_metrics(sims, labels, threshold=threshold)
 
     # ── N-way one-shot ────────────────────────────────────────────────────────
     oneshot = compute_nway_oneshot(model, episodes, cfg.oneshot_n_ways, cfg.img_size, device)
@@ -372,7 +380,7 @@ def main():
     os.makedirs(cfg.output_dir, exist_ok=True)
 
     # ── Data ──────────────────────────────────────────────────────────────────
-    train_pairs, val_pairs, test_pairs, identity_map = prepare_data(cfg)
+    train_pairs, val_pairs, test_pairs, identity_map, test_identity_map = prepare_data(cfg)
 
     # ── Episodes (generated once, reused across all models) ───────────────────
     if os.path.exists(cfg.episodes_file):
@@ -381,7 +389,7 @@ def main():
     else:
         logger.info("Generating evaluation episodes...")
         episodes = generate_episodes(
-            identity_map, cfg.oneshot_n_ways, cfg.oneshot_n_episodes, seed=cfg.seed
+            test_identity_map, cfg.oneshot_n_ways, cfg.oneshot_n_episodes, seed=cfg.seed
         )
         save_episodes(episodes, cfg.episodes_file)
         logger.info(f"Episodes saved to {cfg.episodes_file}")

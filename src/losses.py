@@ -1,4 +1,4 @@
-"""Loss functions: BCE (Koch), Contrastive (Hadsell et al.), Triplet (semi-hard)."""
+"""Loss functions: BCE (Koch), Contrastive (Hadsell et al.), Triplet (batch-all / random)."""
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -50,45 +50,22 @@ def pairwise_squared_distances(embeddings: torch.Tensor) -> torch.Tensor:
     return dists.clamp(min=0.0)
 
 
-def _get_triplet_mask(labels: torch.Tensor) -> torch.Tensor:
-    """Boolean mask of valid (a, p, n) triplets (all distinct, a≠p, a≠n, p≠n, y_a=y_p≠y_n)."""
-    N = labels.size(0)
-    # indices distinct
-    idx = torch.arange(N, device=labels.device)
-    i_ne_j = idx.unsqueeze(1) != idx.unsqueeze(0)         # (N, N)
-    i_ne_k = idx.unsqueeze(1) != idx.unsqueeze(0)         # (N, N)
-
-    same_label = labels.unsqueeze(0) == labels.unsqueeze(1)  # (N, N) y_i == y_j
-    diff_label = ~same_label
-
-    # anchor i, positive j: same label, i != j
-    # negative k: diff label, k != i
-    # shape: (N, N, N)
-    mask = (
-        same_label.unsqueeze(2)          # y_a == y_p
-        & diff_label.unsqueeze(1)        # y_a != y_n
-        & i_ne_j.unsqueeze(2)            # a != p
-        & i_ne_k.unsqueeze(1)            # a != n (reuse i_ne_j as i_ne_k)
-    )
-    return mask
-
-
 class TripletLoss(nn.Module):
-    """Triplet loss with online semi-hard negative mining.
+    """Triplet loss with semi-hard, batch-all, or random mining.
 
-    Semi-hard negatives: d(a, p) < d(a, n) < d(a, p) + margin
-    If no semi-hard negatives exist for an anchor, fall back to the
-    hardest negative (smallest d(a, n)).
+    Batch-all mining uses every valid triplet in the batch and averages only the
+    margin-violating ones. This is more stable than sampling a single triplet per
+    anchor and avoids the NaNs we saw with the older square-root formulation.
 
     Args:
         margin: triplet loss margin.
-        mining: 'semi_hard' (default) or 'random' (ablation).
+        mining: 'semi_hard' (default), 'batch_all', or 'random' (ablation).
     """
 
     def __init__(self, margin: float = 0.3, mining: str = "semi_hard"):
         super().__init__()
         self.margin = margin
-        assert mining in ("semi_hard", "random"), f"Unknown mining: {mining}"
+        assert mining in ("semi_hard", "batch_all", "random"), f"Unknown mining: {mining}"
         self.mining = mining
 
     def forward(
@@ -104,64 +81,63 @@ class TripletLoss(nn.Module):
         sq_dists = pairwise_squared_distances(embeddings)   # (N, N)
         N = embeddings.size(0)
 
-        # ── Build masks ──────────────────────────────────────────────────────
         same = labels.unsqueeze(0) == labels.unsqueeze(1)   # (N, N)
-        diff = ~same
-
-        # Set diagonal to False (self-pairs)
         eye = torch.eye(N, dtype=torch.bool, device=labels.device)
         same = same & ~eye
+        diff = ~same & ~eye
 
-        # anchor-positive distances: (N, N) — d_ap for each (a, p) pair
-        # anchor-negative distances: (N, N) — d_an for each (a, n) pair
+        if self.mining == "random":
+            losses = []
+            for a in range(N):
+                pos_indices = same[a].nonzero(as_tuple=True)[0]
+                neg_indices = diff[a].nonzero(as_tuple=True)[0]
+                if len(pos_indices) == 0 or len(neg_indices) == 0:
+                    continue
 
-        losses = []
-        for a in range(N):
-            pos_mask = same[a]          # (N,) positions of positives for anchor a
-            neg_mask = diff[a]          # (N,) positions of negatives for anchor a
-
-            if pos_mask.sum() == 0 or neg_mask.sum() == 0:
-                continue
-
-            if self.mining == "random":
-                # Random triplet sampling (ablation)
-                pos_indices = pos_mask.nonzero(as_tuple=True)[0]
-                neg_indices = neg_mask.nonzero(as_tuple=True)[0]
-                p = pos_indices[torch.randint(len(pos_indices), (1,))].item()
-                n = neg_indices[torch.randint(len(neg_indices), (1,))].item()
-                # eps inside sqrt: gradient of sqrt(x) = 1/(2√x) → ∞ as x→0,
-                # causing NaN on some seeds. eps=1e-8 keeps the gradient finite.
-                d_ap = (sq_dists[a, p] + 1e-8).sqrt()
-                d_an = (sq_dists[a, n] + 1e-8).sqrt()
-                loss_val = F.relu(d_ap - d_an + self.margin)
+                p = pos_indices[torch.randint(len(pos_indices), (1,), device=labels.device)].item()
+                n = neg_indices[torch.randint(len(neg_indices), (1,), device=labels.device)].item()
+                loss_val = F.relu(sq_dists[a, p] - sq_dists[a, n] + self.margin)
                 losses.append(loss_val)
 
-            else:
-                # Semi-hard mining: for each valid positive, find semi-hard negatives
-                pos_indices = pos_mask.nonzero(as_tuple=True)[0]
-                neg_sq = sq_dists[a][neg_mask]       # (n_neg,)
+            if not losses:
+                return embeddings.sum() * 0.0, 0
 
+            return torch.stack(losses).mean(), len(losses)
+
+        if self.mining == "semi_hard":
+            losses = []
+            for a in range(N):
+                pos_indices = same[a].nonzero(as_tuple=True)[0]
+                neg_indices = diff[a].nonzero(as_tuple=True)[0]
+                if len(pos_indices) == 0 or len(neg_indices) == 0:
+                    continue
+
+                neg_dists = sq_dists[a, neg_indices]
                 for p in pos_indices:
-                    d_ap = (sq_dists[a, p] + 1e-8).sqrt()
+                    d_ap = sq_dists[a, p]
+                    semi_mask = (neg_dists > d_ap) & (neg_dists < d_ap + self.margin)
+                    if not semi_mask.any():
+                        continue
 
-                    # semi-hard: d_ap < d_an < d_ap + margin
-                    d_an_vals = (neg_sq + 1e-8).sqrt()
-                    semi_hard = (d_an_vals > d_ap) & (d_an_vals < d_ap + self.margin)
+                    d_an = neg_dists[semi_mask].min()
+                    losses.append(F.relu(d_ap - d_an + self.margin))
 
-                    if semi_hard.any():
-                        # pick random semi-hard negative
-                        sh_indices = semi_hard.nonzero(as_tuple=True)[0]
-                        chosen = sh_indices[torch.randint(len(sh_indices), (1,))].item()
-                        d_an = d_an_vals[chosen]
-                    else:
-                        # fall back to hardest negative (smallest d_an)
-                        d_an = d_an_vals.min()
+            if not losses:
+                return embeddings.sum() * 0.0, 0
 
-                    loss_val = F.relu(d_ap - d_an + self.margin)
-                    losses.append(loss_val)
+            loss_tensor = torch.stack(losses)
+            return loss_tensor.mean(), int(loss_tensor.numel())
 
-        if not losses:
+        # Batch-all triplet mining.
+        ap = sq_dists.unsqueeze(2)
+        an = sq_dists.unsqueeze(1)
+        valid_triplets = same.unsqueeze(2) & diff.unsqueeze(1)
+        triplet_losses = F.relu(ap - an + self.margin)
+        triplet_losses = triplet_losses[valid_triplets]
+
+        positive = triplet_losses > 0
+        if not positive.any():
             return embeddings.sum() * 0.0, 0
 
-        loss = torch.stack(losses).mean()
-        return loss, len(losses)
+        triplet_losses = triplet_losses[positive]
+        return triplet_losses.mean(), int(triplet_losses.numel())

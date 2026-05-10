@@ -30,12 +30,15 @@ def compute_similarities(
         img1, img2 = img1.to(device), img2.to(device)
 
         if isinstance(model, SiameseBCE):
-            sims = model(img1, img2).cpu()           # (B,) in (0,1)
+            # FIX: Apply sigmoid manually here because SiameseBCE now outputs raw logits
+            # This ensures similarities are in the (0, 1) range for AUC and accuracy.
+            logits = model(img1, img2)
+            sims = torch.sigmoid(logits).cpu()
         else:
             e1 = model(img1)
             e2 = model(img2)
             # cosine similarity → (0, 1) via (1 + cos) / 2
-            sims = F.cosine_similarity(e1, e2).cpu()
+            sims = (F.cosine_similarity(e1, e2).cpu() + 1) / 2
 
         all_sims.append(sims.numpy())
         all_labels.append(labels.numpy())
@@ -48,31 +51,43 @@ def compute_similarities(
 def compute_verification_metrics(
     similarities: np.ndarray,
     labels: np.ndarray,
+    threshold: float | None = None,
 ) -> Dict:
-    """Compute accuracy (at best threshold), ROC curve, and AUC."""
+    """Compute accuracy, ROC curve, and AUC.
+
+    If threshold is None, picks the threshold that maximizes accuracy on the
+    provided similarities/labels. If threshold is provided, reports accuracy at
+    that fixed threshold.
+    """
     fpr, tpr, thresholds = roc_curve(labels, similarities)
     auc = roc_auc_score(labels, similarities)
 
-    # Best threshold: maximizes accuracy = (TP + TN) / N
-    n = len(labels)
-    accuracies = []
-    for t in thresholds:
-        preds = (similarities >= t).astype(float)
-        acc = (preds == labels).mean()
-        accuracies.append(acc)
+    if threshold is None:
+        threshold = select_best_threshold(similarities, labels)
 
-    best_idx = int(np.argmax(accuracies))
-    best_thresh = float(thresholds[best_idx])
-    best_acc = float(accuracies[best_idx])
+    preds = (similarities >= threshold).astype(float)
+    best_acc = float((preds == labels).mean())
 
     return {
         "accuracy": best_acc,
-        "threshold": best_thresh,
+        "threshold": float(threshold),
         "auc": float(auc),
         "fpr": fpr,
         "tpr": tpr,
         "thresholds": thresholds,
     }
+
+
+def select_best_threshold(similarities: np.ndarray, labels: np.ndarray) -> float:
+    """Select threshold that maximizes classification accuracy."""
+    _, _, thresholds = roc_curve(labels, similarities)
+    accuracies = []
+    for t in thresholds:
+        preds = (similarities >= t).astype(float)
+        accuracies.append((preds == labels).mean())
+
+    best_idx = int(np.argmax(accuracies))
+    return float(thresholds[best_idx])
 
 
 # ── N-way one-shot episodes ───────────────────────────────────────────────────
@@ -83,20 +98,8 @@ def generate_episodes(
     n_episodes: int,
     seed: int = 42,
 ) -> Dict[int, List[Dict]]:
-    """Generate fixed evaluation episodes for all N-way settings.
-
-    Each episode:
-        - query: one image path
-        - support: list of N image paths (one same-person, N-1 different)
-        - answer: index (always 0 after shuffle)
-
-    Episodes are generated once and reused across all models.
-
-    Returns:
-        episodes[N] = list of episode dicts
-    """
+    """Generate fixed evaluation episodes for all N-way settings."""
     rng = random.Random(seed)
-    np_rng = np.random.default_rng(seed)
 
     # Filter: identities with ≥2 images (need query + one support)
     valid = {k: v for k, v in identity_map.items() if len(v) >= 2}
@@ -106,20 +109,15 @@ def generate_episodes(
     for N in n_ways:
         eps = []
         for _ in range(n_episodes):
-            # Sample true identity (need ≥2 images: query + support)
             true_id = rng.choice(identities)
             imgs = valid[true_id]
             q_img, pos_img = rng.sample(imgs, 2)
 
-            # Sample N-1 negative identities (different from true_id)
             neg_ids = rng.sample([i for i in identities if i != true_id], N - 1)
             neg_imgs = [rng.choice(valid[nid]) for nid in neg_ids]
 
-            # Build support list, place positive at position 0, then shuffle
             support = [pos_img] + neg_imgs
-            answer_idx = 0
-
-            # Shuffle support
+            
             perm = list(range(N))
             rng.shuffle(perm)
             support = [support[i] for i in perm]
@@ -148,13 +146,7 @@ def compute_nway_oneshot(
     img_size: int,
     device: torch.device,
 ) -> Dict[int, float]:
-    """Evaluate N-way one-shot accuracy for all N values.
-
-    For each episode:
-        - Embed the query and all support images
-        - Predict support image most similar to query
-        - Compare to ground-truth answer
-    """
+    """Evaluate N-way one-shot accuracy for all N values."""
     model.eval()
     transform = get_val_transform(img_size)
 
@@ -170,12 +162,12 @@ def compute_nway_oneshot(
             q = load_img(ep["query"])
 
             if isinstance(model, SiameseBCE):
-                # compare query vs each support via BCE model
                 sims = []
                 for s_path in ep["support"]:
                     s = load_img(s_path)
-                    sim = model(q, s).item()
-                    sims.append(sim)
+                    # FIX: Apply sigmoid here as well for one-shot evaluation
+                    logit = model(q, s).item()
+                    sims.append(1 / (1 + np.exp(-logit))) # Manual sigmoid
             else:
                 q_emb = model(q)
                 sims = []

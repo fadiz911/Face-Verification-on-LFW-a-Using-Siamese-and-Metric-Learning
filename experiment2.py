@@ -40,6 +40,7 @@ from src.evaluator import (
     generate_episodes,
     load_episodes,
     save_episodes,
+    select_best_threshold,
 )
 from src.model import (
     KochBackbone,
@@ -97,8 +98,8 @@ def get_best_loss_from_exp1() -> str:
     with open(results_path) as f:
         results = json.load(f)
 
-    best_lt = max(results, key=lambda lt: results[lt][0]["auc"])
-    best_auc = results[best_lt][0]["auc"]
+    best_lt = max(results, key=lambda lt: float(np.mean([run["auc"] for run in results[lt]])))
+    best_auc = float(np.mean([run["auc"] for run in results[best_lt]]))
     logger.info(f"Best loss from Experiment 1: {best_lt}  (AUC={best_auc:.4f})")
     return best_lt
 
@@ -171,9 +172,11 @@ def prepare_data(cfg: Config):
     logger.info(
         f"Split — train: {len(train_pairs)}  val: {len(val_pairs)}  test: {len(test_pairs)}"
     )
-    identity_map = build_identity_map(cfg.data_root, same_train, diff_train)
-    logger.info(f"Triplet identity pool: {len(identity_map)} identities")
-    return train_pairs, val_pairs, test_pairs, identity_map
+    identity_map = build_identity_map(cfg.data_root, train_pairs, [])
+    logger.info(f"Triplet identity pool (train only): {len(identity_map)} identities")
+
+    test_identity_map = build_identity_map(cfg.data_root, same_test, diff_test)
+    return train_pairs, val_pairs, test_pairs, identity_map, test_identity_map
 
 
 # ── Model builders ────────────────────────────────────────────────────────────
@@ -256,13 +259,16 @@ def run_one(
     trainer.load_best()
 
     # ── Test-set evaluation ───────────────────────────────────────────────────
-    _, _, test_loader = make_pair_loaders(
+    _, val_pair_loader, test_loader = make_pair_loaders(
         train_pairs, val_pairs, test_pairs,
         cfg.img_size, cfg.batch_size, cfg.num_workers,
         pin_memory=pin_memory,
     )
+    val_sims, val_labels = compute_similarities(model, val_pair_loader, device)
+    threshold = select_best_threshold(val_sims, val_labels)
+
     sims, labels = compute_similarities(model, test_loader, device)
-    metrics = compute_verification_metrics(sims, labels)
+    metrics = compute_verification_metrics(sims, labels, threshold=threshold)
 
     # ── N-way one-shot ────────────────────────────────────────────────────────
     oneshot = compute_nway_oneshot(
@@ -504,7 +510,7 @@ def main():
     os.makedirs(cfg.output_dir, exist_ok=True)
 
     # ── Data ──────────────────────────────────────────────────────────────────
-    train_pairs, val_pairs, test_pairs, identity_map = prepare_data(cfg)
+    train_pairs, val_pairs, test_pairs, identity_map, test_identity_map = prepare_data(cfg)
 
     # ── Episodes — reuse Exp 1 episodes for cross-experiment fairness ──────────
     if os.path.exists(cfg.episodes_file):
@@ -513,7 +519,7 @@ def main():
     else:
         logger.info("Generating evaluation episodes (Exp 1 cache not found)...")
         episodes = generate_episodes(
-            identity_map, cfg.oneshot_n_ways, cfg.oneshot_n_episodes, seed=cfg.seed
+            test_identity_map, cfg.oneshot_n_ways, cfg.oneshot_n_episodes, seed=cfg.seed
         )
         save_episodes(episodes, cfg.episodes_file)
         logger.info(f"Episodes saved to {cfg.episodes_file}")

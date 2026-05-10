@@ -52,6 +52,7 @@ from src.evaluator import (
     generate_episodes,
     load_episodes,
     save_episodes,
+    select_best_threshold,
 )
 from src.model import count_parameters
 
@@ -232,6 +233,152 @@ def plot_results(result: dict, cfg: Config) -> None:
     logger.info(f"Plots saved to {out}/")
 
 
+def load_best_exp2_reference() -> dict | None:
+    """Load Experiment 2 results and return the best backbone summary.
+
+    The best backbone is chosen by mean AUC across the saved runs.
+    Returns None if the Experiment 2 results file is unavailable.
+    """
+    results_path = os.path.join(BASE_DIR, "results", "experiment2", "results.json")
+    if not os.path.exists(results_path):
+        logger.warning(
+            f"Experiment 2 results not found at {results_path}. "
+            "Skipping comparison against the best Experiment 2 backbone."
+        )
+        return None
+
+    with open(results_path) as f:
+        results = json.load(f)
+
+    summaries = {}
+    for backbone, runs in results.items():
+        if not runs:
+            continue
+
+        summaries[backbone] = {
+            "accuracy": float(np.mean([run["accuracy"] for run in runs])),
+            "auc": float(np.mean([run["auc"] for run in runs])),
+            "oneshot": {
+                key: float(np.mean([run["oneshot"][key] for run in runs]))
+                for key in runs[0]["oneshot"]
+            },
+        }
+
+    if not summaries:
+        return None
+
+    best_backbone = max(summaries, key=lambda name: summaries[name]["auc"])
+    ref = summaries[best_backbone]
+    ref["name"] = best_backbone
+
+    best_run = max(results[best_backbone], key=lambda run: run["auc"])
+    ref["fpr"] = best_run["fpr"]
+    ref["tpr"] = best_run["tpr"]
+    ref["run_seed"] = best_run.get("seed")
+    ref["run_auc"] = float(best_run["auc"])
+    return ref
+
+
+def print_exp2_comparison(result: dict, reference: dict) -> None:
+    """Print a concise comparison against the best Experiment 2 backbone."""
+    print()
+    print(f"  Compare vs Exp. 2 best ({reference['name']}):")
+    print(
+        f"    Accuracy     : {result['accuracy']:.4f} vs {reference['accuracy']:.4f} "
+        f"(delta {result['accuracy'] - reference['accuracy']:+.4f})"
+    )
+    print(
+        f"    AUC          : {result['auc']:.4f} vs {reference['auc']:.4f} "
+        f"(delta {result['auc'] - reference['auc']:+.4f})"
+    )
+    for n, acc in sorted(result["oneshot"].items(), key=lambda x: int(x[0])):
+        ref_acc = reference["oneshot"].get(str(n))
+        if ref_acc is None:
+            continue
+        print(
+            f"    {n}-way 1-shot : {float(acc):.4f} vs {ref_acc:.4f} "
+            f"(delta {float(acc) - ref_acc:+.4f})"
+        )
+    print()
+
+
+def plot_exp2_comparison(result: dict, reference: dict, cfg: Config) -> None:
+    """Plot a side-by-side comparison against the best Experiment 2 backbone."""
+    out = cfg.output_dir
+    os.makedirs(out, exist_ok=True)
+
+    metric_names = ["Verif. Acc.", "AUC", "2-way 1-shot", "5-way 1-shot", "20-way 1-shot"]
+    exp3_vals = [
+        result["accuracy"],
+        result["auc"],
+        result["oneshot"]["2"],
+        result["oneshot"]["5"],
+        result["oneshot"]["20"],
+    ]
+    exp2_vals = [
+        reference["accuracy"],
+        reference["auc"],
+        reference["oneshot"]["2"],
+        reference["oneshot"]["5"],
+        reference["oneshot"]["20"],
+    ]
+
+    x = np.arange(len(metric_names))
+    width = 0.36
+
+    fig, ax = plt.subplots(figsize=(10, 5))
+    ax.bar(x - width / 2, exp2_vals, width, label=f"Exp. 2 best ({reference['name']})", color="#1f77b4")
+    ax.bar(x + width / 2, exp3_vals, width, label="Exp. 3 frozen ResNet-18", color="#2ca02c")
+    ax.set_xticks(x)
+    ax.set_xticklabels(metric_names, rotation=15, ha="right")
+    ax.set_ylim(0, 1.05)
+    ax.set_ylabel("Score")
+    ax.set_title("Experiment 3 vs Best Experiment 2 Backbone")
+    ax.grid(axis="y", alpha=0.3)
+    ax.legend()
+
+    for idx, (lhs, rhs) in enumerate(zip(exp2_vals, exp3_vals)):
+        ax.text(idx - width / 2, lhs + 0.02, f"{lhs:.3f}", ha="center", fontsize=8)
+        ax.text(idx + width / 2, rhs + 0.02, f"{rhs:.3f}", ha="center", fontsize=8)
+
+    plt.tight_layout()
+    plt.savefig(os.path.join(out, "comparison_summary.png"), dpi=150)
+    plt.close()
+
+    logger.info(f"Comparison plot saved to {out}/comparison_summary.png")
+
+
+def plot_roc_comparison(result: dict, reference: dict, cfg: Config) -> None:
+    """Plot ROC curves for Experiment 3 and the strongest Experiment 2 run."""
+    out = cfg.output_dir
+    os.makedirs(out, exist_ok=True)
+
+    fig, ax = plt.subplots(figsize=(7, 6))
+    ax.plot([0, 1], [0, 1], "k--", lw=1, label="Random (AUC=0.500)")
+    ax.plot(
+        reference["fpr"],
+        reference["tpr"],
+        color="#1f77b4",
+        label=f"Exp. 2 best {reference['name']} (AUC={reference['run_auc']:.3f})",
+    )
+    ax.plot(
+        result["fpr"],
+        result["tpr"],
+        color="#2ca02c",
+        label=f"Exp. 3 frozen ResNet-18 (AUC={result['auc']:.3f})",
+    )
+    ax.set_xlabel("False Positive Rate")
+    ax.set_ylabel("True Positive Rate")
+    ax.set_title("ROC Comparison — Experiment 3 vs Best Experiment 2 Run")
+    ax.legend(loc="lower right")
+    ax.grid(alpha=0.3)
+    plt.tight_layout()
+    plt.savefig(os.path.join(out, "roc_comparison.png"), dpi=150)
+    plt.close()
+
+    logger.info(f"ROC comparison plot saved to {out}/roc_comparison.png")
+
+
 # ── Console summary ───────────────────────────────────────────────────────────
 
 def print_summary(result: dict) -> None:
@@ -277,10 +424,9 @@ def main():
         logger.info(f"Loading cached episodes from {cfg.episodes_file}")
         episodes = load_episodes(cfg.episodes_file)
     else:
-        # Episodes not yet generated — build identity map from training data
-        logger.info("Cached episodes not found — generating from training data...")
-        same_train, diff_train = parse_pairs_file(cfg.train_pairs_file, cfg.data_root)
-        identity_map = build_identity_map(cfg.data_root, same_train, diff_train)
+        # Episodes not yet generated — build from test identities.
+        logger.info("Cached episodes not found — generating from test identities...")
+        identity_map = build_identity_map(cfg.data_root, same_test, diff_test)
         episodes = generate_episodes(
             identity_map, cfg.oneshot_n_ways, cfg.oneshot_n_episodes, seed=cfg.seed
         )
@@ -309,8 +455,23 @@ def main():
         pin_memory=pin_memory,
     )
 
+    # Calibrate threshold on train pairs, then evaluate test pairs with fixed threshold.
+    same_train, diff_train = parse_pairs_file(cfg.train_pairs_file, cfg.data_root)
+    calib_pairs = same_train + diff_train
+    calib_ds = LFWPairDataset(calib_pairs, transform=transform)
+    calib_loader = DataLoader(
+        calib_ds,
+        batch_size=cfg.batch_size,
+        shuffle=False,
+        num_workers=cfg.num_workers,
+        pin_memory=pin_memory,
+    )
+
+    calib_sims, calib_labels = compute_similarities(model, calib_loader, device)
+    threshold = select_best_threshold(calib_sims, calib_labels)
+
     sims, labels = compute_similarities(model, test_loader, device)
-    metrics = compute_verification_metrics(sims, labels)
+    metrics = compute_verification_metrics(sims, labels, threshold=threshold)
 
     # ── N-way one-shot ────────────────────────────────────────────────────────
     logger.info("Evaluating N-way one-shot...")
@@ -339,8 +500,25 @@ def main():
         "labels": labels.tolist(),
     }
 
+    exp2_best = load_best_exp2_reference()
+    if exp2_best is not None:
+        result["comparison_vs_experiment2_best"] = {
+            "name": exp2_best["name"],
+            "accuracy_delta": result["accuracy"] - exp2_best["accuracy"],
+            "auc_delta": result["auc"] - exp2_best["auc"],
+            "oneshot_delta": {
+                key: result["oneshot"][key] - exp2_best["oneshot"][key]
+                for key in result["oneshot"]
+                if key in exp2_best["oneshot"]
+            },
+        }
+
     # ── Print, plot, save ─────────────────────────────────────────────────────
     print_summary(result)
+    if exp2_best is not None:
+        print_exp2_comparison(result, exp2_best)
+        plot_exp2_comparison(result, exp2_best, cfg)
+        plot_roc_comparison(result, exp2_best, cfg)
     plot_results(result, cfg)
 
     results_path = os.path.join(cfg.output_dir, "results.json")

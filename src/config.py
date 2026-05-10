@@ -12,7 +12,7 @@ class Config:
     train_pairs_file: str = os.path.join(BASE_DIR, "pairsDevTrain.txt")
     test_pairs_file: str = os.path.join(BASE_DIR, "pairsDevTest.txt")
     output_dir: str = os.path.join(BASE_DIR, "results", "experiment1")
-    episodes_file: str = os.path.join(BASE_DIR, "results", "experiment1", "episodes.pt")
+    episodes_file: str = os.path.join(BASE_DIR, "results", "experiment1", "episodes_test.pt")
 
     # ── Model ────────────────────────────────────────────────────────────────
     img_size: int = 105           # resize to match original Koch paper
@@ -20,7 +20,7 @@ class Config:
     fc_hidden: int = 1024         # reduced Koch FC (original 4096 → 1024 for Exp 2)
 
     # ── Training ─────────────────────────────────────────────────────────────
-    epochs: int = 20              # same for all loss configs (fairness constraint)
+    epochs: int = 40              # same for all loss configs (fairness constraint)
     batch_size: int = 64          # for BCE / contrastive
     lr: float = 1e-3
     weight_decay: float = 1e-4

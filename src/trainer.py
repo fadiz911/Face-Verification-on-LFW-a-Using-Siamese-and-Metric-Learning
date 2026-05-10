@@ -57,7 +57,7 @@ class Trainer:
         self.grad_clip = 1.0  # max gradient norm — prevents NaN weights on bad seeds
 
         # Loss functions
-        self.bce_fn = nn.BCELoss()
+        self.bce_fn = nn.BCEWithLogitsLoss()
         self.contrastive_fn = ContrastiveLoss(margin=contrastive_margin)
         mining = "semi_hard" if loss_type == "triplet" else "random"
         self.triplet_fn = TripletLoss(margin=triplet_margin, mining=mining)
