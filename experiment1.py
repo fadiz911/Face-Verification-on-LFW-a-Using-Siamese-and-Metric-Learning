@@ -79,22 +79,51 @@ def prepare_data(cfg: Config):
 
     same_test_all = same_test + diff_test
 
-    # Carve validation split (stratified: keep ratio of pos/neg)
+    # Carve validation split by identity so no validation identity leaks into training.
     rng = random.Random(cfg.seed)
-    n_val = max(1, int(len(same_train) * cfg.val_split))
+    def pair_identities(pair):
+        return {
+            os.path.basename(os.path.dirname(pair[0])),
+            os.path.basename(os.path.dirname(pair[1])),
+        }
 
-    rng.shuffle(same_train)
-    rng.shuffle(diff_train)
+    all_identities = sorted({
+        identity
+        for pair in same_train + diff_train
+        for identity in pair_identities(pair)
+    })
+    rng.shuffle(all_identities)
 
-    val_pairs = same_train[:n_val] + diff_train[:n_val]
-    train_pairs = same_train[n_val:] + diff_train[n_val:]
+    n_val_ids = max(1, int(len(all_identities) * cfg.val_split))
+    val_identity_set = set(all_identities[:n_val_ids])
+    train_identity_set = set(all_identities[n_val_ids:])
+
+    train_pairs = []
+    val_pairs = []
+    dropped_pairs = 0
+
+    for pair in same_train + diff_train:
+        identities = pair_identities(pair)
+        if identities.issubset(train_identity_set):
+            train_pairs.append(pair)
+        elif identities.issubset(val_identity_set):
+            val_pairs.append(pair)
+        else:
+            dropped_pairs += 1
+
     test_pairs = same_test_all
 
+    logger.info(
+        f"Identity split — train identities: {len(train_identity_set)}  "
+        f"val identities: {len(val_identity_set)}"
+    )
     logger.info(
         f"Split — train: {len(train_pairs)} pairs  "
         f"val: {len(val_pairs)} pairs  "
         f"test: {len(test_pairs)} pairs"
     )
+    if dropped_pairs:
+        logger.info(f"Dropped cross-split pairs to preserve identity disjointness: {dropped_pairs}")
 
     # Triplet sampling identities are restricted to train_pairs only.
     identity_map = build_identity_map(cfg.data_root, train_pairs, [])
@@ -145,6 +174,8 @@ def run_one(
         use_amp=cfg.use_amp,
         contrastive_margin=cfg.contrastive_margin,
         triplet_margin=cfg.triplet_margin,
+        early_stopping_patience=cfg.early_stopping_patience,
+        early_stopping_min_delta=cfg.early_stopping_min_delta,
     )
 
     is_triplet = loss_type in ("triplet", "triplet_random")
@@ -156,20 +187,40 @@ def run_one(
             identity_map, cfg.img_size, cfg.triplet_P, cfg.triplet_K,
             n_batches=n_pair_batches, num_workers=cfg.num_workers, train=True,
             pin_memory=pin_memory,
+            use_per_image_norm=cfg.use_per_image_norm,
+            use_enhanced_preprocessing=cfg.use_enhanced_preprocessing,
+            use_illumination_norm=cfg.use_illumination_norm,
         )
         val_loader = make_triplet_loader(
             identity_map, cfg.img_size, cfg.triplet_P, cfg.triplet_K,
             n_batches=max(1, n_pair_batches // 5), num_workers=cfg.num_workers, train=False,
             pin_memory=pin_memory,
+            use_per_image_norm=cfg.use_per_image_norm,
+            use_enhanced_preprocessing=cfg.use_enhanced_preprocessing,
+            use_illumination_norm=cfg.use_illumination_norm,
+        )
+        _, val_pair_loader, _ = make_pair_loaders(
+            train_pairs, val_pairs, test_pairs,
+            cfg.img_size, cfg.batch_size, cfg.num_workers,
+            pin_memory=pin_memory,
+            use_quality_filter=cfg.use_quality_filter,
+            use_per_image_norm=cfg.use_per_image_norm,
+            use_enhanced_preprocessing=cfg.use_enhanced_preprocessing,
+            use_illumination_norm=cfg.use_illumination_norm,
         )
     else:
         train_loader, val_loader, _ = make_pair_loaders(
             train_pairs, val_pairs, test_pairs,
             cfg.img_size, cfg.batch_size, cfg.num_workers,
             pin_memory=pin_memory,
+            use_quality_filter=cfg.use_quality_filter,
+            use_per_image_norm=cfg.use_per_image_norm,
+            use_enhanced_preprocessing=cfg.use_enhanced_preprocessing,
+            use_illumination_norm=cfg.use_illumination_norm,
         )
+        val_pair_loader = val_loader
 
-    history = trainer.fit(train_loader, val_loader)
+    history = trainer.fit(train_loader, val_loader, val_pair_loader=val_pair_loader)
     trainer.load_best()
 
     # ── Evaluate on test pairs ────────────────────────────────────────────────
@@ -177,6 +228,10 @@ def run_one(
         train_pairs, val_pairs, test_pairs,
         cfg.img_size, cfg.batch_size, cfg.num_workers,
         pin_memory=pin_memory,
+        use_quality_filter=cfg.use_quality_filter,
+        use_per_image_norm=cfg.use_per_image_norm,
+        use_enhanced_preprocessing=cfg.use_enhanced_preprocessing,
+        use_illumination_norm=cfg.use_illumination_norm,
     )
 
     # Calibrate decision threshold on validation pairs, then evaluate on test.
@@ -216,7 +271,14 @@ def run_one(
 
     # Save model checkpoint
     ckpt_path = os.path.join(cfg.output_dir, f"{loss_type}_seed{seed}.pt")
-    torch.save(model.state_dict(), ckpt_path)
+    try:
+        torch.save(model.state_dict(), ckpt_path)
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        logger.error(f"Failed to save checkpoint '%s': %s", ckpt_path, e)
+        # Re-raise so calling script is aware, but we've logged details for debugging
+        raise
 
     return result
 
@@ -242,30 +304,44 @@ def plot_results(all_results: dict, cfg: Config) -> None:
     out = cfg.output_dir
     os.makedirs(out, exist_ok=True)
 
+    def _stack_variable_curves(curves):
+        """Pad variable-length curves with NaN for robust averaging."""
+        max_len = max(len(c) for c in curves)
+        padded = np.full((len(curves), max_len), np.nan, dtype=float)
+        for i, c in enumerate(curves):
+            n = len(c)
+            padded[i, :n] = np.asarray(c, dtype=float)
+        return padded
+
     # ── Loss curves ───────────────────────────────────────────────────────────
     fig, axes = plt.subplots(1, 2, figsize=(14, 5))
     for loss_type, runs in all_results.items():
-        # Use first seed's curves for plotting (or average if multiple)
-        train_curves = np.array([r["train_losses"] for r in runs])
-        val_curves = np.array([r["val_losses"] for r in runs])
+        # Runs can have different lengths due to early stopping.
+        train_curves = _stack_variable_curves([r["train_losses"] for r in runs])
+        val_curves = _stack_variable_curves([r["val_losses"] for r in runs])
         epochs = np.arange(1, train_curves.shape[1] + 1)
 
         color = COLORS[loss_type]
         label = LABELS[loss_type]
 
         if len(runs) > 1:
-            axes[0].plot(epochs, train_curves.mean(0), color=color, label=label)
+            train_mean = np.nanmean(train_curves, axis=0)
+            train_std = np.nanstd(train_curves, axis=0)
+            val_mean = np.nanmean(val_curves, axis=0)
+            val_std = np.nanstd(val_curves, axis=0)
+
+            axes[0].plot(epochs, train_mean, color=color, label=label)
             axes[0].fill_between(
                 epochs,
-                train_curves.mean(0) - train_curves.std(0),
-                train_curves.mean(0) + train_curves.std(0),
+                train_mean - train_std,
+                train_mean + train_std,
                 alpha=0.2, color=color,
             )
-            axes[1].plot(epochs, val_curves.mean(0), color=color, label=label)
+            axes[1].plot(epochs, val_mean, color=color, label=label)
             axes[1].fill_between(
                 epochs,
-                val_curves.mean(0) - val_curves.std(0),
-                val_curves.mean(0) + val_curves.std(0),
+                val_mean - val_std,
+                val_mean + val_std,
                 alpha=0.2, color=color,
             )
         else:
@@ -377,6 +453,13 @@ def main():
     pin_memory = device.type == "cuda"
 
     logger.info(f"Device: {device}  |  Epochs: {cfg.epochs}  |  Seeds: {cfg.num_seeds}")
+    logger.info(
+        "Preprocessing: per_image_norm=%s enhanced=%s illum_norm=%s quality_filter=%s",
+        cfg.use_per_image_norm,
+        cfg.use_enhanced_preprocessing,
+        cfg.use_illumination_norm,
+        cfg.use_quality_filter,
+    )
     os.makedirs(cfg.output_dir, exist_ok=True)
 
     # ── Data ──────────────────────────────────────────────────────────────────
@@ -413,8 +496,14 @@ def main():
 
     # Identify best model by AUC (seed-0 results)
     if len(loss_types) > 1:
-        best_lt = max(all_results, key=lambda lt: all_results[lt][0]["auc"])
-        logger.info(f"\nBest loss type (by AUC): {best_lt}")
+        # Choose best loss type primarily by AUC, secondarily by accuracy
+        def _score(lt):
+            r = all_results[lt][0]
+            return (r.get("auc", 0.0), r.get("accuracy", 0.0))
+
+        best_lt = max(all_results, key=_score)
+        best_r = all_results[best_lt][0]
+        logger.info(f"\nBest loss type: {best_lt} (AUC={best_r['auc']:.4f}, ACC={best_r['accuracy']:.4f})")
 
         # Run additional seeds for the best model
         if cfg.num_seeds > 1:

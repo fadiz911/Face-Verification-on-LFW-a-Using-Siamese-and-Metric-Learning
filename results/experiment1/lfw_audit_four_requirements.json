@@ -1,0 +1,59 @@
+{
+  "report_title": "LFW-a Dataset Audit: Four Key Requirements",
+  "generated_at": "2026-05-12",
+  "requirement_1_identity_count": {
+    "description": "How many unique individuals are present in DevTrain vs DevTest?",
+    "devtrain_identities": 2132,
+    "devtest_identities": 963,
+    "total_unique_identities": 3095
+  },
+  "requirement_2_image_distribution": {
+    "description": "Distribution of images per person (histogram bins)",
+    "devtrain": {
+      "distribution": {
+        "1": 1187,
+        "2": 417,
+        "3-4": 279,
+        "5-9": 158,
+        "10+": 91
+      },
+      "mean_images_per_person": 3.14,
+      "total_identities": 2132
+    },
+    "devtest": {
+      "distribution": {
+        "1": 545,
+        "2": 185,
+        "3-4": 120,
+        "5-9": 70,
+        "10+": 43
+      },
+      "mean_images_per_person": 2.85,
+      "total_identities": 963
+    }
+  },
+  "requirement_3_pair_counts": {
+    "description": "Matched vs Mismatched pairs per split (50/50 balance check)",
+    "devtrain": {
+      "matched_pairs": 1100,
+      "mismatched_pairs": 1100,
+      "total_pairs": 2200,
+      "matched_percentage": 50.0,
+      "balanced": true
+    },
+    "devtest": {
+      "matched_pairs": 500,
+      "mismatched_pairs": 500,
+      "total_pairs": 1000,
+      "matched_percentage": 50.0,
+      "balanced": true
+    }
+  },
+  "requirement_4_identity_disjointness": {
+    "description": "Are DevTest identities disjoint from DevTrain (no data leakage)?",
+    "status": "PASS",
+    "overlap_count": 0,
+    "is_clean_split": true,
+    "verification": "PASS: Clean separation achieved - test identities NOT seen in training"
+  }
+}

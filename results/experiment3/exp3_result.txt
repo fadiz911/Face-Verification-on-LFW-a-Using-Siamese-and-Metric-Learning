@@ -1,11 +1,11 @@
-18:58:13  INFO  Device: cuda  |  No training (frozen baseline)
-18:58:13  INFO  Test pairs: 1000
-18:58:13  INFO  Loading cached episodes from C:\Projects\Deep Learning\deep-learning-ex2\results\experiment1\episodes.pt
-18:58:13  INFO  Loading frozen ImageNet-pretrained ResNet-18...
-18:58:13  INFO    Total params : 11.18M  |  Trainable: 0  (all frozen)
-18:58:13  INFO  Evaluating on test pairs...
-18:58:40  INFO  Evaluating N-way one-shot...
-19:02:07  INFO  [frozen-resnet18]  acc=0.7050  auc=0.7736  1-shot(2)=0.771  5-way=0.547  20-way=0.291
+18:43:21  INFO  Device: cuda  |  No training (frozen baseline)
+18:43:21  INFO  Test pairs: 1000
+18:43:21  INFO  Loading cached episodes from C:\Projects\Deep Learning\deep-learning-ex2\results\experiment1\episodes_test.pt
+18:43:21  INFO  Loading frozen ImageNet-pretrained ResNet-18...
+18:43:21  INFO    Total params : 11.18M  |  Trainable: 0  (all frozen)
+18:43:21  INFO  Evaluating on test pairs...
+18:44:15  INFO  Evaluating N-way one-shot...
+18:47:37  INFO  [frozen-resnet18]  acc=0.6910  auc=0.7736  1-shot(2)=0.766  5-way=0.548  20-way=0.281
 
 === Experiment 3: Frozen ImageNet Pretrained Baseline ===
   Parameters  : 11.18M  (frozen, not trained)
@@ -13,21 +13,21 @@
   Embedding   : 512-dim (raw avgpool features, L2-normalised)
   Normalisation: ImageNet  (mean=[0.485,0.456,0.406], std=[0.229,0.224,0.225])
 
-  Verif. Accuracy : 0.7050  (threshold=0.7912)
+  Verif. Accuracy : 0.6910  (threshold=0.7992)
   AUC             : 0.7736
-  2-way 1-shot    : 0.7710  (chance=0.500)
-  5-way 1-shot    : 0.5470  (chance=0.200)
-  20-way 1-shot    : 0.2910  (chance=0.050)
+  2-way 1-shot    : 0.7660  (chance=0.500)
+  5-way 1-shot    : 0.5480  (chance=0.200)
+  20-way 1-shot    : 0.2810  (chance=0.050)
 ========================================================
 
-  Compare vs Exp. 2 best (koch):
-    Accuracy     : 0.7050 vs 0.7897 (delta -0.0847)
-    AUC          : 0.7736 vs 0.8594 (delta -0.0858)
-    2-way 1-shot : 0.7710 vs 0.8820 (delta -0.1110)
-    5-way 1-shot : 0.5470 vs 0.6847 (delta -0.1377)
-    20-way 1-shot : 0.2910 vs 0.4450 (delta -0.1540)
+  Compare vs Exp. 2 best (exp1_best):
+    Accuracy     : 0.6910 vs 0.6436 (delta +0.0474)
+    AUC          : 0.7736 vs 0.8680 (delta -0.0945)
+    2-way 1-shot : 0.7660 vs 0.8210 (delta -0.0550)
+    5-way 1-shot : 0.5480 vs 0.6560 (delta -0.1080)
+    20-way 1-shot : 0.2810 vs 0.3520 (delta -0.0710)
 
-19:02:07  INFO  Comparison plot saved to C:\Projects\Deep Learning\deep-learning-ex2\results\experiment3/comparison_summary.png
-19:02:07  INFO  ROC comparison plot saved to C:\Projects\Deep Learning\deep-learning-ex2\results\experiment3/roc_comparison.png
-19:02:08  INFO  Plots saved to C:\Projects\Deep Learning\deep-learning-ex2\results\experiment3/
-19:02:08  INFO  Results saved to C:\Projects\Deep Learning\deep-learning-ex2\results\experiment3\results.json
+18:47:37  INFO  Comparison plot saved to C:\Projects\Deep Learning\deep-learning-ex2\results\experiment3/comparison_summary.png
+18:47:37  INFO  ROC comparison plot saved to C:\Projects\Deep Learning\deep-learning-ex2\results\experiment3/roc_comparison.png
+18:47:38  INFO  Plots saved to C:\Projects\Deep Learning\deep-learning-ex2\results\experiment3/
+18:47:38  INFO  Results saved to C:\Projects\Deep Learning\deep-learning-ex2\results\experiment3\results.json

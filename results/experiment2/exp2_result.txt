@@ -1,205 +1,107 @@
-19:59:42  INFO  Best loss from Experiment 1: triplet  (AUC=0.8107)
-19:59:42  INFO  Device: cuda  |  Loss: triplet  |  Epochs: 40  |  Seeds: 3
-19:59:42  INFO  Split — train: 1980  val: 220  test: 1000
-19:59:42  INFO  Triplet identity pool (train only): 748 identities
-19:59:42  INFO  Loading cached episodes from C:\Projects\Deep Learning\deep-learning-ex2\results\experiment1\episodes_test.pt
-19:59:42  INFO  
+17:59:45  INFO  Experiment 2 loss fixed to: triplet_random
+17:59:45  INFO  Device: cuda  |  Loss: triplet_random  |  Epochs: 70  |  Seeds: 1
+17:59:45  INFO  Preprocessing: per_image_norm=False enhanced=False illum_norm=False quality_filter=True
+17:59:45  INFO  Identity split — train identities: 1706  val identities: 426
+17:59:45  INFO  Split — train: 1568  val: 266  test: 1000
+17:59:45  INFO  Dropped cross-split pairs to preserve identity disjointness: 366
+17:59:45  INFO  Triplet identity pool (train only): 639 identities
+17:59:45  INFO  Loading cached episodes from C:\Projects\Deep Learning\deep-learning-ex2\results\experiment1\episodes_test.pt
+17:59:45  INFO  
 ============================================================
-  KOCH + TRIPLET  (seed=42)
+  RESNET18 + TRIPLET_RANDOM  (seed=42)
 ============================================================
-19:59:42  INFO    KochBackbone          params=10.76M  MACs=880.4M  FLOPs=1760.9M
-20:00:43  INFO  [triplet] Epoch 001/40 train=0.2898 val=0.2748 (60.3s)
-20:00:53  INFO  [triplet] Epoch 002/40 train=0.2722 val=0.2600 (9.9s)
-20:01:03  INFO  [triplet] Epoch 003/40 train=0.2668 val=0.2562 (10.0s)
-20:01:13  INFO  [triplet] Epoch 004/40 train=0.2563 val=0.2425 (10.2s)
-20:01:23  INFO  [triplet] Epoch 005/40 train=0.2507 val=0.2442 (10.2s)
-20:01:33  INFO  [triplet] Epoch 006/40 train=0.2483 val=0.2574 (10.4s)
-20:01:44  INFO  [triplet] Epoch 007/40 train=0.2459 val=0.2387 (10.8s)
-20:01:55  INFO  [triplet] Epoch 008/40 train=0.2461 val=0.2557 (10.4s)
-20:02:05  INFO  [triplet] Epoch 009/40 train=0.2429 val=0.2423 (10.7s)
-20:02:16  INFO  [triplet] Epoch 010/40 train=0.2410 val=0.2396 (10.3s)
-20:02:26  INFO  [triplet] Epoch 011/40 train=0.2387 val=0.2408 (10.4s)
-20:02:36  INFO  [triplet] Epoch 012/40 train=0.2346 val=0.2297 (10.4s)
-20:02:47  INFO  [triplet] Epoch 013/40 train=0.2330 val=0.2250 (10.3s)
-20:02:57  INFO  [triplet] Epoch 014/40 train=0.2274 val=0.2188 (10.2s)
-20:03:07  INFO  [triplet] Epoch 015/40 train=0.2200 val=0.2142 (10.2s)
-20:03:17  INFO  [triplet] Epoch 016/40 train=0.2166 val=0.2043 (10.0s)
-20:03:27  INFO  [triplet] Epoch 017/40 train=0.2137 val=0.2097 (9.6s)
-20:03:36  INFO  [triplet] Epoch 018/40 train=0.2124 val=0.2095 (9.1s)
-20:03:45  INFO  [triplet] Epoch 019/40 train=0.2035 val=0.2012 (9.0s)
-20:03:54  INFO  [triplet] Epoch 020/40 train=0.2059 val=0.1908 (9.2s)
-20:04:03  INFO  [triplet] Epoch 021/40 train=0.1968 val=0.1866 (8.5s)
-20:04:11  INFO  [triplet] Epoch 022/40 train=0.1883 val=0.1698 (8.4s)
-20:04:19  INFO  [triplet] Epoch 023/40 train=0.1861 val=0.1786 (8.2s)
-20:04:27  INFO  [triplet] Epoch 024/40 train=0.1765 val=0.1734 (7.8s)
-20:04:35  INFO  [triplet] Epoch 025/40 train=0.1787 val=0.1622 (7.6s)
-20:04:42  INFO  [triplet] Epoch 026/40 train=0.1769 val=0.1642 (7.8s)
-20:04:50  INFO  [triplet] Epoch 027/40 train=0.1752 val=0.1412 (7.5s)
-20:04:57  INFO  [triplet] Epoch 028/40 train=0.1697 val=0.1398 (7.4s)
-20:05:04  INFO  [triplet] Epoch 029/40 train=0.1591 val=0.1403 (6.9s)
-20:05:11  INFO  [triplet] Epoch 030/40 train=0.1581 val=0.1409 (6.6s)
-20:05:17  INFO  [triplet] Epoch 031/40 train=0.1482 val=0.1221 (6.4s)
-20:05:24  INFO  [triplet] Epoch 032/40 train=0.1488 val=0.1226 (6.5s)
-20:05:30  INFO  [triplet] Epoch 033/40 train=0.1508 val=0.1311 (6.5s)
-20:05:37  INFO  [triplet] Epoch 034/40 train=0.1399 val=0.1260 (6.4s)
-20:05:43  INFO  [triplet] Epoch 035/40 train=0.1415 val=0.1400 (6.4s)
-20:05:50  INFO  [triplet] Epoch 036/40 train=0.1489 val=0.1206 (6.4s)
-20:05:56  INFO  [triplet] Epoch 037/40 train=0.1397 val=0.1382 (6.0s)
-20:06:02  INFO  [triplet] Epoch 038/40 train=0.1381 val=0.1043 (5.9s)
-20:06:08  INFO  [triplet] Epoch 039/40 train=0.1344 val=0.1311 (6.1s)
-20:06:14  INFO  [triplet] Epoch 040/40 train=0.1336 val=0.1280 (5.9s)
-20:06:14  INFO  [triplet] Total wall time: 391.3s
-20:08:08  INFO  [koch+triplet]  acc=0.7420  auc=0.8136  1-shot(2)=0.809  5-way=0.645  20-way=0.345
-20:08:13  INFO  
-============================================================
-  RESNET18 + TRIPLET  (seed=42)
-============================================================
-20:08:13  INFO    ResNet18Backbone      params=11.24M  MACs=458.5M  FLOPs=917.0M
-20:09:14  INFO  [triplet] Epoch 001/40 train=0.2616 val=0.2718 (60.9s)
-20:09:24  INFO  [triplet] Epoch 002/40 train=0.2588 val=0.2637 (10.1s)
-20:09:34  INFO  [triplet] Epoch 003/40 train=0.2554 val=0.2646 (9.9s)
-20:09:44  INFO  [triplet] Epoch 004/40 train=0.2503 val=0.2573 (9.8s)
-20:09:53  INFO  [triplet] Epoch 005/40 train=0.2472 val=0.2502 (9.8s)
-20:10:03  INFO  [triplet] Epoch 006/40 train=0.2462 val=0.2494 (9.7s)
-20:10:13  INFO  [triplet] Epoch 007/40 train=0.2476 val=0.2488 (9.9s)
-20:10:23  INFO  [triplet] Epoch 008/40 train=0.2425 val=0.2531 (9.8s)
-20:10:33  INFO  [triplet] Epoch 009/40 train=0.2416 val=0.2469 (9.8s)
-20:10:43  INFO  [triplet] Epoch 010/40 train=0.2437 val=0.2488 (10.0s)
-20:10:52  INFO  [triplet] Epoch 011/40 train=0.2374 val=0.2362 (9.7s)
-20:11:02  INFO  [triplet] Epoch 012/40 train=0.2354 val=0.2453 (9.8s)
-20:11:12  INFO  [triplet] Epoch 013/40 train=0.2384 val=0.2383 (9.8s)
-20:11:22  INFO  [triplet] Epoch 014/40 train=0.2329 val=0.2332 (9.8s)
-20:11:32  INFO  [triplet] Epoch 015/40 train=0.2269 val=0.2392 (9.6s)
-20:11:41  INFO  [triplet] Epoch 016/40 train=0.2231 val=0.2233 (9.5s)
-20:11:51  INFO  [triplet] Epoch 017/40 train=0.2220 val=0.2247 (9.5s)
-20:12:00  INFO  [triplet] Epoch 018/40 train=0.2175 val=0.2247 (9.6s)
-20:12:10  INFO  [triplet] Epoch 019/40 train=0.2128 val=0.2155 (9.6s)
-20:12:19  INFO  [triplet] Epoch 020/40 train=0.2130 val=0.2281 (9.5s)
-20:12:29  INFO  [triplet] Epoch 021/40 train=0.2108 val=0.2127 (9.3s)
-20:12:38  INFO  [triplet] Epoch 022/40 train=0.2017 val=0.2094 (9.0s)
-20:12:47  INFO  [triplet] Epoch 023/40 train=0.1997 val=0.2095 (8.9s)
-20:12:55  INFO  [triplet] Epoch 024/40 train=0.1972 val=0.2006 (8.7s)
-20:13:04  INFO  [triplet] Epoch 025/40 train=0.1899 val=0.1907 (8.5s)
-20:13:13  INFO  [triplet] Epoch 026/40 train=0.1911 val=0.1968 (8.7s)
-20:13:21  INFO  [triplet] Epoch 027/40 train=0.1890 val=0.1791 (8.4s)
-20:13:29  INFO  [triplet] Epoch 028/40 train=0.1891 val=0.1811 (8.4s)
-20:13:38  INFO  [triplet] Epoch 029/40 train=0.1819 val=0.1875 (8.2s)
-20:13:45  INFO  [triplet] Epoch 030/40 train=0.1769 val=0.1490 (7.7s)
-20:13:53  INFO  [triplet] Epoch 031/40 train=0.1772 val=0.1665 (7.9s)
-20:14:01  INFO  [triplet] Epoch 032/40 train=0.1689 val=0.1658 (7.4s)
-20:14:08  INFO  [triplet] Epoch 033/40 train=0.1667 val=0.1531 (7.5s)
-20:14:15  INFO  [triplet] Epoch 034/40 train=0.1690 val=0.1537 (7.2s)
-20:14:22  INFO  [triplet] Epoch 035/40 train=0.1582 val=0.1814 (6.8s)
-20:14:29  INFO  [triplet] Epoch 036/40 train=0.1720 val=0.1447 (7.0s)
-20:14:36  INFO  [triplet] Epoch 037/40 train=0.1559 val=0.1449 (6.8s)
-20:14:43  INFO  [triplet] Epoch 038/40 train=0.1543 val=0.1399 (6.8s)
-20:14:50  INFO  [triplet] Epoch 039/40 train=0.1556 val=0.1434 (6.9s)
-20:14:57  INFO  [triplet] Epoch 040/40 train=0.1650 val=0.1408 (6.8s)
-20:14:57  INFO  [triplet] Total wall time: 403.8s
-20:18:38  INFO  [resnet18+triplet]  acc=0.7040  auc=0.7735  1-shot(2)=0.771  5-way=0.548  20-way=0.243
-20:18:42  INFO  
-Best backbone (by AUC at seed 0): koch
-20:18:42  INFO  
-============================================================
-  KOCH + TRIPLET  (seed=142)
-============================================================
-20:18:42  INFO    KochBackbone          params=10.76M  MACs=880.4M  FLOPs=1760.9M
-20:19:43  INFO  [triplet] Epoch 001/40 train=0.2646 val=0.2709 (60.6s)
-20:19:54  INFO  [triplet] Epoch 002/40 train=0.2658 val=0.2616 (10.8s)
-20:20:04  INFO  [triplet] Epoch 003/40 train=0.2553 val=0.2664 (10.4s)
-20:20:15  INFO  [triplet] Epoch 004/40 train=0.2547 val=0.2518 (10.5s)
-20:20:25  INFO  [triplet] Epoch 005/40 train=0.2484 val=0.2433 (10.4s)
-20:20:35  INFO  [triplet] Epoch 006/40 train=0.2496 val=0.2482 (10.3s)
-20:20:45  INFO  [triplet] Epoch 007/40 train=0.2428 val=0.2406 (10.3s)
-20:20:56  INFO  [triplet] Epoch 008/40 train=0.2403 val=0.2411 (10.6s)
-20:21:06  INFO  [triplet] Epoch 009/40 train=0.2378 val=0.2350 (10.2s)
-20:21:16  INFO  [triplet] Epoch 010/40 train=0.2373 val=0.2360 (10.2s)
-20:21:27  INFO  [triplet] Epoch 011/40 train=0.2347 val=0.2292 (10.1s)
-20:21:37  INFO  [triplet] Epoch 012/40 train=0.2317 val=0.2275 (10.2s)
-20:21:47  INFO  [triplet] Epoch 013/40 train=0.2267 val=0.2234 (10.3s)
-20:21:57  INFO  [triplet] Epoch 014/40 train=0.2212 val=0.2157 (10.1s)
-20:22:08  INFO  [triplet] Epoch 015/40 train=0.2184 val=0.2123 (10.3s)
-20:22:17  INFO  [triplet] Epoch 016/40 train=0.2123 val=0.2054 (9.7s)
-20:22:27  INFO  [triplet] Epoch 017/40 train=0.2055 val=0.1893 (9.7s)
-20:22:36  INFO  [triplet] Epoch 018/40 train=0.2062 val=0.1885 (9.5s)
-20:22:46  INFO  [triplet] Epoch 019/40 train=0.2028 val=0.1914 (9.4s)
-20:22:55  INFO  [triplet] Epoch 020/40 train=0.1995 val=0.1878 (9.4s)
-20:23:04  INFO  [triplet] Epoch 021/40 train=0.1866 val=0.1732 (9.2s)
-20:23:13  INFO  [triplet] Epoch 022/40 train=0.1830 val=0.1654 (8.7s)
-20:23:22  INFO  [triplet] Epoch 023/40 train=0.1844 val=0.1610 (8.7s)
-20:23:30  INFO  [triplet] Epoch 024/40 train=0.1694 val=0.1539 (8.3s)
-20:23:38  INFO  [triplet] Epoch 025/40 train=0.1728 val=0.1508 (8.0s)
-20:23:46  INFO  [triplet] Epoch 026/40 train=0.1666 val=0.1588 (7.7s)
-20:23:54  INFO  [triplet] Epoch 027/40 train=0.1633 val=0.1504 (7.7s)
-20:24:01  INFO  [triplet] Epoch 028/40 train=0.1594 val=0.1447 (7.3s)
-20:24:08  INFO  [triplet] Epoch 029/40 train=0.1597 val=0.1402 (7.4s)
-20:24:15  INFO  [triplet] Epoch 030/40 train=0.1448 val=0.1310 (6.4s)
-20:24:21  INFO  [triplet] Epoch 031/40 train=0.1488 val=0.1278 (6.2s)
-20:24:27  INFO  [triplet] Epoch 032/40 train=0.1434 val=0.1111 (6.1s)
-20:24:33  INFO  [triplet] Epoch 033/40 train=0.1375 val=0.1329 (6.0s)
-20:24:39  INFO  [triplet] Epoch 034/40 train=0.1383 val=0.1218 (5.9s)
-20:24:45  INFO  [triplet] Epoch 035/40 train=0.1332 val=0.0794 (5.7s)
-20:24:50  INFO  [triplet] Epoch 036/40 train=0.1242 val=0.1115 (5.5s)
-20:24:56  INFO  [triplet] Epoch 037/40 train=0.1314 val=0.1225 (5.7s)
-20:25:02  INFO  [triplet] Epoch 038/40 train=0.1296 val=0.1034 (5.6s)
-20:25:07  INFO  [triplet] Epoch 039/40 train=0.1317 val=0.1070 (5.5s)
-20:25:13  INFO  [triplet] Epoch 040/40 train=0.1366 val=0.1019 (5.6s)
-20:25:13  INFO  [triplet] Total wall time: 390.5s
-20:27:10  INFO  [koch+triplet]  acc=0.7350  auc=0.8203  1-shot(2)=0.813  5-way=0.609  20-way=0.323
-20:27:13  INFO  
-============================================================
-  KOCH + TRIPLET  (seed=242)
-============================================================
-20:27:13  INFO    KochBackbone          params=10.76M  MACs=880.4M  FLOPs=1760.9M
-20:28:13  INFO  [triplet] Epoch 001/40 train=0.2949 val=0.2991 (59.9s)
-20:28:24  INFO  [triplet] Epoch 002/40 train=0.2904 val=0.2636 (10.2s)
-20:28:34  INFO  [triplet] Epoch 003/40 train=0.2795 val=0.2677 (10.8s)
-20:28:45  INFO  [triplet] Epoch 004/40 train=0.2661 val=0.2612 (10.3s)
-20:28:56  INFO  [triplet] Epoch 005/40 train=0.2642 val=0.2607 (11.0s)
-20:29:06  INFO  [triplet] Epoch 006/40 train=0.2742 val=0.2776 (10.0s)
-20:29:16  INFO  [triplet] Epoch 007/40 train=0.2639 val=0.2670 (9.9s)
-20:29:26  INFO  [triplet] Epoch 008/40 train=0.2584 val=0.2585 (10.4s)
-20:29:36  INFO  [triplet] Epoch 009/40 train=0.2598 val=0.2601 (10.1s)
-20:29:47  INFO  [triplet] Epoch 010/40 train=0.2569 val=0.2587 (10.6s)
-20:29:57  INFO  [triplet] Epoch 011/40 train=0.2571 val=0.2686 (10.5s)
-20:30:08  INFO  [triplet] Epoch 012/40 train=0.2562 val=0.2536 (10.3s)
-20:30:18  INFO  [triplet] Epoch 013/40 train=0.2580 val=0.2509 (10.3s)
-20:30:29  INFO  [triplet] Epoch 014/40 train=0.2502 val=0.2461 (10.7s)
-20:30:39  INFO  [triplet] Epoch 015/40 train=0.2488 val=0.2457 (10.3s)
-20:30:50  INFO  [triplet] Epoch 016/40 train=0.2476 val=0.2496 (10.9s)
-20:31:01  INFO  [triplet] Epoch 017/40 train=0.2441 val=0.2419 (10.7s)
-20:31:11  INFO  [triplet] Epoch 018/40 train=0.2400 val=0.2503 (10.2s)
-20:31:21  INFO  [triplet] Epoch 019/40 train=0.2410 val=0.2417 (9.8s)
-20:31:31  INFO  [triplet] Epoch 020/40 train=0.2381 val=0.2393 (10.2s)
-20:31:41  INFO  [triplet] Epoch 021/40 train=0.2371 val=0.2324 (9.9s)
-20:31:51  INFO  [triplet] Epoch 022/40 train=0.2365 val=0.2375 (10.2s)
-20:32:01  INFO  [triplet] Epoch 023/40 train=0.2362 val=0.2314 (10.1s)
-20:32:11  INFO  [triplet] Epoch 024/40 train=0.2336 val=0.2252 (9.7s)
-20:32:21  INFO  [triplet] Epoch 025/40 train=0.2318 val=0.2325 (9.7s)
-20:32:31  INFO  [triplet] Epoch 026/40 train=0.2305 val=0.2275 (10.0s)
-20:32:41  INFO  [triplet] Epoch 027/40 train=0.2276 val=0.2262 (10.2s)
-20:32:50  INFO  [triplet] Epoch 028/40 train=0.2285 val=0.2214 (9.4s)
-20:33:00  INFO  [triplet] Epoch 029/40 train=0.2240 val=0.2231 (9.6s)
-20:33:09  INFO  [triplet] Epoch 030/40 train=0.2212 val=0.2226 (9.2s)
-20:33:18  INFO  [triplet] Epoch 031/40 train=0.2235 val=0.2178 (9.3s)
-20:33:28  INFO  [triplet] Epoch 032/40 train=0.2216 val=0.2144 (9.9s)
-20:33:38  INFO  [triplet] Epoch 033/40 train=0.2174 val=0.2114 (9.9s)
-20:33:48  INFO  [triplet] Epoch 034/40 train=0.2225 val=0.2083 (10.2s)
-20:33:58  INFO  [triplet] Epoch 035/40 train=0.2179 val=0.2070 (9.3s)
-20:34:08  INFO  [triplet] Epoch 036/40 train=0.2141 val=0.2055 (10.1s)
-20:34:18  INFO  [triplet] Epoch 037/40 train=0.2186 val=0.2138 (10.0s)
-20:34:28  INFO  [triplet] Epoch 038/40 train=0.2155 val=0.2071 (10.0s)
-20:34:38  INFO  [triplet] Epoch 039/40 train=0.2149 val=0.2111 (10.1s)
-20:34:47  INFO  [triplet] Epoch 040/40 train=0.2135 val=0.2055 (9.1s)
-20:34:47  INFO  [triplet] Total wall time: 453.6s
-20:36:47  INFO  [koch+triplet]  acc=0.7090  auc=0.7843  1-shot(2)=0.788  5-way=0.578  20-way=0.266
+17:59:45  INFO    ResNet18Backbone      params=11.24M  MACs=458.5M  FLOPs=917.0M
+18:00:33  INFO  [triplet_random] Epoch 001/70 train=0.0942 val=0.0939 (47.9s)
+18:00:36  INFO  [triplet_random] Epoch 002/70 train=0.0835 val=0.0970 (2.7s)
+18:00:39  INFO  [triplet_random] Epoch 003/70 train=0.0761 val=0.0629 (2.6s)
+18:00:41  INFO  [triplet_random] Epoch 004/70 train=0.0702 val=0.0802 (2.5s)
+18:00:43  INFO  [triplet_random] Epoch 005/70 train=0.0668 val=0.0645 (2.4s)
+18:00:46  INFO  [triplet_random] Epoch 006/70 train=0.0669 val=0.0620 (2.4s)
+18:00:48  INFO  [triplet_random] Epoch 007/70 train=0.0591 val=0.0580 (2.4s)
+18:00:51  INFO  [triplet_random] Epoch 008/70 train=0.0551 val=0.0500 (2.4s)
+18:00:53  INFO  [triplet_random] Epoch 009/70 train=0.0595 val=0.0522 (2.4s)
+18:00:55  INFO  [triplet_random] Epoch 010/70 train=0.0576 val=0.0561 (2.4s)
+18:00:58  INFO  [triplet_random] Epoch 011/70 train=0.0604 val=0.0626 (2.4s)
+18:01:00  INFO  [triplet_random] Epoch 012/70 train=0.0574 val=0.0502 (2.4s)
+18:01:03  INFO  [triplet_random] Epoch 013/70 train=0.0548 val=0.0470 (2.4s)
+18:01:05  INFO  [triplet_random] Epoch 014/70 train=0.0482 val=0.0472 (2.4s)
+18:01:08  INFO  [triplet_random] Epoch 015/70 train=0.0447 val=0.0503 (2.4s)
+18:01:10  INFO  [triplet_random] Epoch 016/70 train=0.0486 val=0.0479 (2.5s)
+18:01:12  INFO  [triplet_random] Epoch 017/70 train=0.0478 val=0.0385 (2.4s)
+18:01:15  INFO  [triplet_random] Epoch 018/70 train=0.0413 val=0.0390 (2.4s)
+18:01:17  INFO  [triplet_random] Epoch 019/70 train=0.0397 val=0.0462 (2.5s)
+18:01:20  INFO  [triplet_random] Epoch 020/70 train=0.0419 val=0.0317 (2.3s)
+18:01:22  INFO  [triplet_random] Epoch 021/70 train=0.0357 val=0.0334 (2.6s)
+18:01:25  INFO  [triplet_random] Epoch 022/70 train=0.0383 val=0.0337 (2.5s)
+18:01:27  INFO  [triplet_random] Epoch 023/70 train=0.0363 val=0.0428 (2.4s)
+18:01:30  INFO  [triplet_random] Epoch 024/70 train=0.0369 val=0.0323 (2.6s)
+18:01:32  INFO  [triplet_random] Epoch 025/70 train=0.0367 val=0.0369 (2.5s)
+18:01:34  INFO  [triplet_random] Epoch 026/70 train=0.0294 val=0.0272 (2.4s)
+18:01:37  INFO  [triplet_random] Epoch 027/70 train=0.0355 val=0.0341 (2.4s)
+18:01:39  INFO  [triplet_random] Epoch 028/70 train=0.0369 val=0.0239 (2.4s)
+18:01:42  INFO  [triplet_random] Epoch 029/70 train=0.0326 val=0.0212 (2.6s)
+18:01:44  INFO  [triplet_random] Epoch 030/70 train=0.0357 val=0.0298 (2.4s)
+18:01:47  INFO  [triplet_random] Epoch 031/70 train=0.0301 val=0.0250 (2.4s)
+18:01:49  INFO  [triplet_random] Epoch 032/70 train=0.0288 val=0.0199 (2.4s)
+18:01:52  INFO  [triplet_random] Epoch 033/70 train=0.0290 val=0.0205 (2.4s)
+18:01:54  INFO  [triplet_random] Epoch 034/70 train=0.0268 val=0.0203 (2.4s)
+18:01:56  INFO  [triplet_random] Epoch 035/70 train=0.0281 val=0.0264 (2.4s)
+18:01:59  INFO  [triplet_random] Epoch 036/70 train=0.0242 val=0.0218 (2.4s)
+18:02:01  INFO  [triplet_random] Epoch 037/70 train=0.0261 val=0.0163 (2.4s)
+18:02:04  INFO  [triplet_random] Epoch 038/70 train=0.0280 val=0.0187 (2.5s)
+18:02:06  INFO  [triplet_random] Epoch 039/70 train=0.0214 val=0.0232 (2.4s)
+18:02:09  INFO  [triplet_random] Epoch 040/70 train=0.0264 val=0.0233 (2.5s)
+18:02:11  INFO  [triplet_random] Epoch 041/70 train=0.0212 val=0.0166 (2.4s)
+18:02:13  INFO  [triplet_random] Epoch 042/70 train=0.0202 val=0.0154 (2.4s)
+18:02:16  INFO  [triplet_random] Epoch 043/70 train=0.0205 val=0.0224 (2.4s)
+18:02:18  INFO  [triplet_random] Epoch 044/70 train=0.0190 val=0.0140 (2.5s)
+18:02:21  INFO  [triplet_random] Epoch 045/70 train=0.0195 val=0.0159 (2.6s)
+18:02:23  INFO  [triplet_random] Epoch 046/70 train=0.0162 val=0.0086 (2.5s)
+18:02:26  INFO  [triplet_random] Epoch 047/70 train=0.0206 val=0.0106 (2.4s)
+18:02:28  INFO  [triplet_random] Epoch 048/70 train=0.0169 val=0.0114 (2.4s)
+18:02:31  INFO  [triplet_random] Epoch 049/70 train=0.0166 val=0.0137 (2.4s)
+18:02:33  INFO  [triplet_random] Epoch 050/70 train=0.0160 val=0.0154 (2.4s)
+18:02:35  INFO  [triplet_random] Epoch 051/70 train=0.0143 val=0.0097 (2.4s)
+18:02:38  INFO  [triplet_random] Epoch 052/70 train=0.0148 val=0.0103 (2.4s)
+18:02:40  INFO  [triplet_random] Epoch 053/70 train=0.0182 val=0.0138 (2.5s)
+18:02:43  INFO  [triplet_random] Epoch 054/70 train=0.0159 val=0.0105 (2.4s)
+18:02:45  INFO  [triplet_random] Epoch 055/70 train=0.0117 val=0.0082 (2.4s)
+18:02:48  INFO  [triplet_random] Epoch 056/70 train=0.0109 val=0.0092 (2.5s)
+18:02:50  INFO  [triplet_random] Epoch 057/70 train=0.0124 val=0.0074 (2.4s)
+18:02:52  INFO  [triplet_random] Epoch 058/70 train=0.0112 val=0.0129 (2.4s)
+18:02:55  INFO  [triplet_random] Epoch 059/70 train=0.0132 val=0.0071 (2.5s)
+18:02:57  INFO  [triplet_random] Epoch 060/70 train=0.0108 val=0.0062 (2.4s)
+18:03:00  INFO  [triplet_random] Epoch 061/70 train=0.0098 val=0.0067 (2.4s)
+18:03:02  INFO  [triplet_random] Epoch 062/70 train=0.0107 val=0.0059 (2.4s)
+18:03:05  INFO  [triplet_random] Epoch 063/70 train=0.0085 val=0.0072 (2.5s)
+18:03:07  INFO  [triplet_random] Epoch 064/70 train=0.0090 val=0.0104 (2.4s)
+18:03:10  INFO  [triplet_random] Epoch 065/70 train=0.0100 val=0.0095 (2.4s)
+18:03:12  INFO  [triplet_random] Epoch 066/70 train=0.0088 val=0.0066 (2.4s)
+18:03:14  INFO  [triplet_random] Epoch 067/70 train=0.0086 val=0.0050 (2.4s)
+18:03:17  INFO  [triplet_random] Epoch 068/70 train=0.0091 val=0.0071 (2.5s)
+18:03:19  INFO  [triplet_random] Epoch 069/70 train=0.0089 val=0.0049 (2.5s)
+18:03:22  INFO  [triplet_random] Epoch 070/70 train=0.0083 val=0.0059 (2.4s)
+18:03:22  INFO  [triplet_random] Total wall time: 216.6s
+Corrupt JPEG data: premature end of data segment
+Corrupt JPEG data: premature end of data segment
+After quality filtering: train=1274, val=225, test=822
+18:06:44  INFO  [resnet18+triplet_random]  acc=0.6655  auc=0.8003  1-shot(2)=0.827  5-way=0.554  20-way=0.236
+18:06:47  INFO  Loading best Exp1 checkpoint: C:\Projects\Deep Learning\deep-learning-ex2\results\experiment1\triplet_seed42.pt
+C:\Projects\Deep Learning\deep-learning-ex2\experiment2.py:602: FutureWarning: You are using `torch.load` with `weights_only=False` (the current default value), which uses the default pickle module implicitly. It is possible to construct malicious pickle data which will execute arbitrary code during unpickling (See https://github.com/pytorch/pytorch/blob/main/SECURITY.md#untrusted-models for more details). In a future release, the default value for `weights_only` will be flipped to `True`. This limits the functions that could be executed during unpickling. Arbitrary objects will no longer be allowed to be loaded via this mode unless they are explicitly allowlisted by the user via `torch.serialization.add_safe_globals`. We recommend you start setting `weights_only=True` for any use case where you don't have full control of the loaded file. Please open an issue on GitHub for any issues related to this experimental feature.
+  exp1_model.load_state_dict(torch.load(ckpt_path, map_location="cpu"))
+Corrupt JPEG data: premature end of data segment
+Corrupt JPEG data: premature end of data segment
+After quality filtering: train=1274, val=225, test=822
+18:08:35  INFO    KochBackbone          params=10.76M  MACs=880.4M  FLOPs=1760.9M
+18:08:35  INFO  
+Best backbone (by AUC at seed 0): exp1_best
 
-=== Experiment 2: Backbone Comparison  (loss=triplet) ===
+=== Experiment 2: Backbone Comparison  (loss=triplet_random) ===
 ==============================================================================================================================
 Backbone                 Params     MACs            Acc            AUC       1-shot-2       1-shot-5      1-shot-20    Time(s)
 ------------------------------------------------------------------------------------------------------------------------------
-Koch CNN                 10.76M   880.4M    0.729±0.014    0.806±0.016    0.803±0.011    0.611±0.027    0.311±0.033 411.801±29.565
-ResNet-18 (scratch)      11.24M   458.5M          0.704          0.773          0.771          0.548          0.243    403.770
+ResNet-18 (scratch)      11.24M   458.5M          0.665          0.800          0.827          0.554          0.236    216.593
+Exp1 Best (Koch)         10.76M   880.4M          0.644          0.868          0.821          0.656          0.352    358.231
 ==============================================================================================================================
-20:36:53  INFO  Plots saved to C:\Projects\Deep Learning\deep-learning-ex2\results\experiment2/
-20:36:53  INFO  Results saved to C:\Projects\Deep Learning\deep-learning-ex2\results\experiment2\results.json
+18:08:36  INFO  Plots saved to C:\Projects\Deep Learning\deep-learning-ex2\results\experiment2/
+18:08:36  INFO  Results saved to C:\Projects\Deep Learning\deep-learning-ex2\results\experiment2\results.json

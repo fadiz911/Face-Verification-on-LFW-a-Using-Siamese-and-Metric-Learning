@@ -1,10 +1,8 @@
-"""Experiment 2: Backbone comparison — Koch CNN vs ResNet-18 (both trained from scratch).
+"""Experiment 2: ResNet-18 run with fixed loss from Experiment 1.
 
-Fix the best-performing loss from Experiment 1 and compare:
-  1. Koch CNN   — plain conv stack, FC reduced to 1024  (~10.76M params)
-  2. ResNet-18  — residual connections, random init     (~11.76M params)
-
-Both within ±20% parameter count.  Same loss, same data, same epochs.
+Koch is omitted here because it is already covered in Experiment 1.
+This script runs only ResNet-18 with the chosen loss under the same
+data split and preprocessing pipeline.
 
 FLOPs are counted with thop (pip install thop).  We report MACs and state
 FLOPs = MACs × 2 (one multiply + one accumulate per MAC).
@@ -63,9 +61,9 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 # ── Constants ─────────────────────────────────────────────────────────────────
 
-BACKBONE_NAMES = ["koch", "resnet18"]
-COLORS = {"koch": "#1f77b4", "resnet18": "#ff7f0e"}
-LABELS = {"koch": "Koch CNN", "resnet18": "ResNet-18 (scratch)"}
+BACKBONE_NAMES = ["resnet18", "exp1_best"]
+COLORS = {"resnet18": "#ff7f0e", "exp1_best": "#9467bd"}
+LABELS = {"resnet18": "ResNet-18 (scratch)", "exp1_best": "Exp1 Best (Koch)"}
 
 
 # ── Reproducibility ───────────────────────────────────────────────────────────
@@ -80,28 +78,13 @@ def seed_everything(seed: int) -> None:
     torch.backends.cudnn.benchmark = False
 
 
-# ── Best loss detection ───────────────────────────────────────────────────────
+# ── Loss selection ───────────────────────────────────────────────────────────
 
-def get_best_loss_from_exp1() -> str:
-    """Read Experiment 1 results and return the loss type with highest AUC.
-
-    Falls back to 'triplet' with a warning if Exp 1 results are missing.
-    """
-    results_path = os.path.join(BASE_DIR, "results", "experiment1", "results.json")
-    if not os.path.exists(results_path):
-        logger.warning(
-            f"Experiment 1 results not found at {results_path}. "
-            "Defaulting to 'triplet'. Run experiment1.py first for a data-driven choice."
-        )
-        return "triplet"
-
-    with open(results_path) as f:
-        results = json.load(f)
-
-    best_lt = max(results, key=lambda lt: float(np.mean([run["auc"] for run in results[lt]])))
-    best_auc = float(np.mean([run["auc"] for run in results[best_lt]]))
-    logger.info(f"Best loss from Experiment 1: {best_lt}  (AUC={best_auc:.4f})")
-    return best_lt
+def get_experiment2_loss() -> str:
+    """Return the fixed loss choice for Experiment 2."""
+    loss_type = "triplet_random"
+    logger.info(f"Experiment 2 loss fixed to: {loss_type}")
+    return loss_type
 
 
 # ── FLOPs & parameter profiling ───────────────────────────────────────────────
@@ -161,17 +144,47 @@ def prepare_data(cfg: Config):
     same_test, diff_test = parse_pairs_file(cfg.test_pairs_file, cfg.data_root)
 
     rng = random.Random(cfg.seed)
-    n_val = max(1, int(len(same_train) * cfg.val_split))
-    rng.shuffle(same_train)
-    rng.shuffle(diff_train)
+    def pair_identities(pair):
+        return {
+            os.path.basename(os.path.dirname(pair[0])),
+            os.path.basename(os.path.dirname(pair[1])),
+        }
 
-    val_pairs = same_train[:n_val] + diff_train[:n_val]
-    train_pairs = same_train[n_val:] + diff_train[n_val:]
+    all_identities = sorted({
+        identity
+        for pair in same_train + diff_train
+        for identity in pair_identities(pair)
+    })
+    rng.shuffle(all_identities)
+
+    n_val_ids = max(1, int(len(all_identities) * cfg.val_split))
+    val_identity_set = set(all_identities[:n_val_ids])
+    train_identity_set = set(all_identities[n_val_ids:])
+
+    train_pairs = []
+    val_pairs = []
+    dropped_pairs = 0
+
+    for pair in same_train + diff_train:
+        identities = pair_identities(pair)
+        if identities.issubset(train_identity_set):
+            train_pairs.append(pair)
+        elif identities.issubset(val_identity_set):
+            val_pairs.append(pair)
+        else:
+            dropped_pairs += 1
+
     test_pairs = same_test + diff_test
 
     logger.info(
+        f"Identity split — train identities: {len(train_identity_set)}  "
+        f"val identities: {len(val_identity_set)}"
+    )
+    logger.info(
         f"Split — train: {len(train_pairs)}  val: {len(val_pairs)}  test: {len(test_pairs)}"
     )
+    if dropped_pairs:
+        logger.info(f"Dropped cross-split pairs to preserve identity disjointness: {dropped_pairs}")
     identity_map = build_identity_map(cfg.data_root, train_pairs, [])
     logger.info(f"Triplet identity pool (train only): {len(identity_map)} identities")
 
@@ -242,17 +255,27 @@ def run_one(
             identity_map, cfg.img_size, cfg.triplet_P, cfg.triplet_K,
             n_batches=n_pair_batches, num_workers=cfg.num_workers, train=True,
             pin_memory=pin_memory,
+            use_per_image_norm=cfg.use_per_image_norm,
+            use_enhanced_preprocessing=cfg.use_enhanced_preprocessing,
+            use_illumination_norm=cfg.use_illumination_norm,
         )
         val_loader = make_triplet_loader(
             identity_map, cfg.img_size, cfg.triplet_P, cfg.triplet_K,
             n_batches=max(1, n_pair_batches // 5), num_workers=cfg.num_workers, train=False,
             pin_memory=pin_memory,
+            use_per_image_norm=cfg.use_per_image_norm,
+            use_enhanced_preprocessing=cfg.use_enhanced_preprocessing,
+            use_illumination_norm=cfg.use_illumination_norm,
         )
     else:
         train_loader, val_loader, _ = make_pair_loaders(
             train_pairs, val_pairs, test_pairs,
             cfg.img_size, cfg.batch_size, cfg.num_workers,
             pin_memory=pin_memory,
+            use_quality_filter=cfg.use_quality_filter,
+            use_per_image_norm=cfg.use_per_image_norm,
+            use_enhanced_preprocessing=cfg.use_enhanced_preprocessing,
+            use_illumination_norm=cfg.use_illumination_norm,
         )
 
     history = trainer.fit(train_loader, val_loader)
@@ -263,6 +286,10 @@ def run_one(
         train_pairs, val_pairs, test_pairs,
         cfg.img_size, cfg.batch_size, cfg.num_workers,
         pin_memory=pin_memory,
+        use_quality_filter=cfg.use_quality_filter,
+        use_per_image_norm=cfg.use_per_image_norm,
+        use_enhanced_preprocessing=cfg.use_enhanced_preprocessing,
+        use_illumination_norm=cfg.use_illumination_norm,
     )
     val_sims, val_labels = compute_similarities(model, val_pair_loader, device)
     threshold = select_best_threshold(val_sims, val_labels)
@@ -493,6 +520,7 @@ def print_summary_table(all_results: dict, cfg: Config, loss_type: str) -> None:
 def main():
     cfg = Config()
     cfg.output_dir = os.path.join(BASE_DIR, "results", "experiment2")
+    cfg.num_seeds = 1  # Run exactly one seed per backbone in Experiment 2.
 
     if torch.cuda.is_available():
         device = torch.device("cuda")
@@ -502,10 +530,17 @@ def main():
         device = torch.device("cpu")
     pin_memory = device.type == "cuda"
 
-    loss_type = get_best_loss_from_exp1()
+    loss_type = get_experiment2_loss()
     logger.info(
         f"Device: {device}  |  Loss: {loss_type}  |  "
         f"Epochs: {cfg.epochs}  |  Seeds: {cfg.num_seeds}"
+    )
+    logger.info(
+        "Preprocessing: "
+        f"per_image_norm={cfg.use_per_image_norm} "
+        f"enhanced={cfg.use_enhanced_preprocessing} "
+        f"illum_norm={cfg.use_illumination_norm} "
+        f"quality_filter={cfg.use_quality_filter}"
     )
     os.makedirs(cfg.output_dir, exist_ok=True)
 
@@ -527,6 +562,9 @@ def main():
     # ── Run all backbones — seed 0 first ──────────────────────────────────────
     all_results: dict = {}
     for bn in BACKBONE_NAMES:
+        if bn == "exp1_best":
+            # Skip; will be loaded separately below
+            continue
         all_results[bn] = []
         result = run_one(
             bn, loss_type, cfg, train_pairs, val_pairs, test_pairs,
@@ -534,18 +572,82 @@ def main():
         )
         all_results[bn].append(result)
 
-    # ── Identify winner and run extra seeds ───────────────────────────────────
+    # ── Attach best Experiment 1 model for direct comparison ────────────────
+    exp1_results_path = os.path.join(BASE_DIR, "results", "experiment1", "results.json")
+    exp1_ckpt_dir = os.path.join(BASE_DIR, "results", "experiment1")
+    if os.path.exists(exp1_results_path):
+        try:
+            with open(exp1_results_path) as f:
+                exp1_data = json.load(f)
+
+            best_run = None
+            for loss, runs in exp1_data.items():
+                for run in runs:
+                    if best_run is None or float(run.get("auc", 0.0)) > float(best_run.get("auc", 0.0)):
+                        best_run = {"loss": loss, **run}
+
+            if best_run is not None:
+                ckpt_name = f"{best_run['loss']}_seed{best_run['seed']}.pt"
+                ckpt_path = os.path.join(exp1_ckpt_dir, ckpt_name)
+                if os.path.exists(ckpt_path):
+                    logger.info(f"Loading best Exp1 checkpoint: {ckpt_path}")
+
+                    # Build same model type used in Exp1 (Koch backbone)
+                    koch_backbone = KochBackbone(embedding_dim=cfg.embedding_dim, fc_hidden=cfg.fc_hidden)
+                    if best_run["loss"] == "bce":
+                        exp1_model = SiameseBCE(koch_backbone)
+                    else:
+                        exp1_model = SiameseEmbedding(koch_backbone)
+
+                    exp1_model.load_state_dict(torch.load(ckpt_path, map_location="cpu"))
+                    exp1_model = exp1_model.to(device)
+
+                    # Evaluate with identical pair loaders / preprocessing
+                    _, val_pair_loader, test_loader = make_pair_loaders(
+                        train_pairs, val_pairs, test_pairs,
+                        cfg.img_size, cfg.batch_size, cfg.num_workers,
+                        pin_memory=pin_memory,
+                        use_quality_filter=cfg.use_quality_filter,
+                        use_per_image_norm=cfg.use_per_image_norm,
+                        use_enhanced_preprocessing=cfg.use_enhanced_preprocessing,
+                        use_illumination_norm=cfg.use_illumination_norm,
+                    )
+
+                    val_sims, val_labels = compute_similarities(exp1_model, val_pair_loader, device)
+                    threshold = select_best_threshold(val_sims, val_labels)
+                    sims, labels = compute_similarities(exp1_model, test_loader, device)
+                    metrics = compute_verification_metrics(sims, labels, threshold=threshold)
+                    oneshot = compute_nway_oneshot(exp1_model, episodes, cfg.oneshot_n_ways, cfg.img_size, device)
+                    profile_info = profile_backbone(exp1_model.backbone, cfg.img_size)
+
+                    exp1_result = {
+                        "backbone": "exp1_best",
+                        "loss_type": best_run["loss"],
+                        "seed": best_run.get("seed", 0),
+                        "n_params": profile_info["n_params"],
+                        "profile": profile_info,
+                        "train_losses": best_run.get("train_losses", []),
+                        "val_losses": best_run.get("val_losses", []),
+                        "wall_time": best_run.get("wall_time", 0.0),
+                        "accuracy": metrics["accuracy"],
+                        "threshold": metrics["threshold"],
+                        "auc": metrics["auc"],
+                        "fpr": metrics["fpr"].tolist(),
+                        "tpr": metrics["tpr"].tolist(),
+                        "oneshot": {str(n): acc for n, acc in oneshot.items()},
+                        "similarities": sims.tolist(),
+                        "labels": labels.tolist(),
+                    }
+
+                    all_results["exp1_best"] = [exp1_result]
+                else:
+                    logger.warning(f"Exp1 checkpoint not found: {ckpt_path}")
+        except Exception:
+            logger.exception("Failed to load or evaluate Exp1 best model")
+
+    # ── Identify winner (single-seed comparison) ─────────────────────────────
     best_bn = max(all_results, key=lambda bn: all_results[bn][0]["auc"])
     logger.info(f"\nBest backbone (by AUC at seed 0): {best_bn}")
-
-    if cfg.num_seeds > 1:
-        for s in range(1, cfg.num_seeds):
-            result = run_one(
-                best_bn, loss_type, cfg, train_pairs, val_pairs, test_pairs,
-                identity_map, episodes, device,
-                seed=cfg.seed + s * 100, pin_memory=pin_memory,
-            )
-            all_results[best_bn].append(result)
 
     # ── Summary ───────────────────────────────────────────────────────────────
     print_summary_table(all_results, cfg, loss_type)

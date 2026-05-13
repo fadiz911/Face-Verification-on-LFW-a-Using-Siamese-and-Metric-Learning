@@ -11,6 +11,7 @@ from torch.utils.data import DataLoader
 
 from .losses import ContrastiveLoss, TripletLoss
 from .model import SiameseBCE, SiameseEmbedding
+from .evaluator import compute_similarities, compute_verification_metrics
 
 logger = logging.getLogger(__name__)
 
@@ -41,6 +42,8 @@ class Trainer:
         use_amp: bool = True,
         contrastive_margin: float = 1.0,
         triplet_margin: float = 0.3,
+        early_stopping_patience: int = 0,
+        early_stopping_min_delta: float = 0.0,
     ):
         assert loss_type in ("bce", "contrastive", "triplet", "triplet_random")
         self.model = model.to(device)
@@ -48,6 +51,8 @@ class Trainer:
         self.device = device
         self.epochs = epochs
         self.use_amp = use_amp and device.type == "cuda"
+        self.early_stopping_patience = max(0, early_stopping_patience)
+        self.early_stopping_min_delta = max(0.0, early_stopping_min_delta)
 
         self.optimizer = torch.optim.Adam(
             model.parameters(), lr=lr, weight_decay=weight_decay
@@ -67,6 +72,9 @@ class Trainer:
         self.val_losses: List[float] = []
         self.epoch_times: List[float] = []
         self.best_val_loss = float("inf")
+        self.best_val_auc: Optional[float] = None
+        self.best_epoch = 0
+        self.stopped_epoch = 0
         # Initialise with the model's starting weights so load_best() always
         # has something valid even if every epoch produces a NaN loss.
         self.best_state: Optional[dict] = {
@@ -174,6 +182,7 @@ class Trainer:
         """
         is_triplet = self.loss_type in ("triplet", "triplet_random")
         wall_start = time.time()
+        epochs_without_improvement = 0
 
         for epoch in range(1, self.epochs + 1):
             t0 = time.time()
@@ -191,15 +200,27 @@ class Trainer:
             self.val_losses.append(val_loss)
             self.epoch_times.append(time.time() - t0)
 
-            if val_loss < self.best_val_loss:
+            if val_loss < self.best_val_loss - self.early_stopping_min_delta:
                 self.best_val_loss = val_loss
+                self.best_epoch = epoch
                 self.best_state = {k: v.cpu().clone() for k, v in self.model.state_dict().items()}
+                epochs_without_improvement = 0
+            else:
+                epochs_without_improvement += 1
 
             logger.info(
                 f"[{self.loss_type}] Epoch {epoch:03d}/{self.epochs} "
                 f"train={train_loss:.4f} val={val_loss:.4f} "
                 f"({self.epoch_times[-1]:.1f}s)"
             )
+
+            if self.early_stopping_patience > 0 and epochs_without_improvement >= self.early_stopping_patience:
+                self.stopped_epoch = epoch
+                logger.info(
+                    f"[{self.loss_type}] Early stopping at epoch {epoch:03d} "
+                    f"(best epoch={self.best_epoch:03d}, patience={self.early_stopping_patience})"
+                )
+                break
 
         wall_time = time.time() - wall_start
         logger.info(f"[{self.loss_type}] Total wall time: {wall_time:.1f}s")
@@ -209,6 +230,9 @@ class Trainer:
             "val_losses": self.val_losses,
             "wall_time": wall_time,
             "best_val_loss": self.best_val_loss,
+            "best_val_auc": self.best_val_auc,
+            "best_epoch": self.best_epoch,
+            "stopped_epoch": self.stopped_epoch if self.stopped_epoch else len(self.train_losses),
         }
 
     def load_best(self) -> None:
