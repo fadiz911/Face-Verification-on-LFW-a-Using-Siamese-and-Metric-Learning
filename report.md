@@ -68,6 +68,10 @@ The empirical quality profile of the sampled LFW-a images is shown in Figure 1, 
 
 ![Figure 1. LFW-a image quality analysis used to justify filtering and preprocessing choices.](lfw_quality_analysis.png)
 
+### Compute Budget and Fairness Constraints
+
+All reported results were obtained under a controlled compute budget: Experiment 1 uses up to 70 epochs with early stopping and 3 random seeds, Experiment 2 reuses the selected triplet checkpoint with the same 70-epoch training budget and early stopping, and Experiment 3 requires no additional training. The main trained triplet run takes about 358 seconds on the reported GPU, while the faster baseline runs complete in roughly 92–120 seconds. To keep comparisons fair, all supervised models use the same train/validation/test pair protocol, the same 128-dimensional embedding size, the same input resolution (105×105), and parameter-matched backbones in Experiment 2. Triplet methods use the same PK sampling setup, and the selected thresholds are always derived from validation data rather than tuned on the test set. A peer should be able to reproduce the study from this report using the stated dataset splits, preprocessing, architectures, and training settings.
+
 ---
 
 ## 4. Experiment 1: Loss Function Comparison
@@ -92,6 +96,10 @@ Grid search on validation set yielded:
 | Contrastive | 0.894 | AUC = 0.768 |
 | Triplet (semi-hard) | 0.1 | AUC = 0.869 |
 | Triplet (random) | 0.3 | Acc = 0.701 |
+
+The objectives shape the embedding space in different ways. BCE on L1 distance mainly learns a final decision rule, while contrastive loss explicitly pulls positives together and pushes negatives beyond a margin. Triplet loss is stricter still: it enforces that anchor-positive pairs are closer than anchor-negative pairs by at least the margin, which makes it especially suitable for verification where ranking quality matters.
+
+The margin controls how much separation the model must create. Too small leaves classes under-separated; too large makes optimization harder. We chose 0.894 for contrastive because it gave the best validation AUC, 0.1 for semi-hard triplet because normalized embeddings and informative mined negatives made a small margin sufficient, and 0.3 for random triplets because easier negatives needed a stronger push. Mining matters because triplet loss only learns from informative violations; without it, many sampled triplets become too easy and contribute little gradient.
 
 ### 4.3 Training Configuration
 
@@ -164,6 +172,8 @@ Figure 5 compares the optimization dynamics of ResNet-18 (scratch) and the best 
 
 A fundamental speed-versus-accuracy trade-off emerges: ResNet-18 converges 3.6 times faster (216.6s vs 358.2s wall time) but achieves lower AUC (0.800 vs 0.868), a substantial 6.8 percentage-point gap. On 2-way one-shot recognition, the simplest task, ResNet-18 (0.827) marginally edges out Koch (0.821). However, Koch significantly outperforms on harder tasks: 5-way one-shot shows 0.656 for Koch versus 0.554 for ResNet-18, and 20-way shows 0.352 versus 0.236. Despite similar parameter counts, Koch's dense architecture creates a stronger bottleneck through its large FC layer (880.4M FLOPs vs 458.5M), which appears to force more discriminative embeddings. In contrast, ResNet-18's residual skip connections enable efficient computation but produce less separation in embedding space. This suggests that architecture choice should depend on deployment requirements: ResNet-18 is superior for low-latency, simple comparisons, while Koch is superior for challenging one-shot tasks requiring robust embeddings.
 
+This ranking matches the lecture intuition: a deeper residual model is expected to optimize faster and generalize well, but a tighter bottleneck can produce more discriminative embeddings for difficult verification settings.
+
 Figure 6 provides the ROC-level explanation for this trade-off: the Koch curve consistently dominates ResNet-18, yielding a higher AUC despite slower training and similar parameter count.
 
 ![Figure 6. Experiment 2 ROC comparison between ResNet-18 (scratch) and the best Koch-style run.](results/experiment2/roc_curves.png)
@@ -220,6 +230,10 @@ Detailed failure-case analysis is provided in Section 8. Several key challenges 
 ### 7.4 Future Work and Recommendations
 
 Several directions warrant future investigation. First, advanced loss functions such as ArcFace or CosFace should be explored for potentially higher verification performance and more efficient optimization. Second, hard-negative mining strategies beyond semi-hard mining could further improve triplet-based models. Third, systematic ablation studies of illumination robustness modes on LFW-a's uncontrolled lighting conditions would provide insight into preprocessing trade-offs. Finally, detailed demographic analysis examining per-group accuracy would identify fairness gaps across ages, ethnicities, and genders—a critical concern for deployed face verification systems.
+
+### 7.5 Threats to Validity
+
+The main threats to validity are the limited compute budget, the choice of only three seeds for the key triplet model, and the fact that the conclusions are drawn from one dataset and one evaluation protocol. A longer training budget or more seeds could shift the exact threshold, narrow or widen the observed gaps, and potentially reduce the apparent advantage of semi-hard mining. Better control of preprocessing, alternative mining strategies, or a different backbone family could also change the backbone ranking. Finally, some conclusions may be specific to the long-tail identity structure of LFW-a; a dataset with more images per identity or less pose/illumination variation could make the embedding geometry more compact and reduce the need for aggressive mining or filtering.
 
 ---
 
@@ -283,6 +297,16 @@ These cases suggest that either:
 **Top identities with most false negatives** (failed to match to the same person) include Amelie Mauresmo, Bill McBride, and Bono (each with 4 FN errors, likely involving images with high pose or illumination variation).
 
 These identities are not necessarily the rarest in the dataset; rather, they contain images with extreme variations (pose, lighting, age) that the model struggles to reconcile. The quality filtering during preprocessing may have inadvertently retained hard cases for these specific individuals while filtering easier cases elsewhere.
+
+---
+
+## 9. Embedding Geometry Analysis
+
+For the best overall model, triplet loss with semi-hard mining, we projected 25 test identities with the most available filtered images using t-SNE for legibility. The plot shows that same-identity samples usually stay locally grouped, but the clusters are not fully isolated and some identities remain close, which suggests the loss learned separation without collapsing the space into perfectly tight pockets.
+
+![t-SNE projection of filtered test embeddings for 25 test identities under the best triplet model.](results/experiment1/embedding_tsne_triplet_seed42.png)
+
+On the filtered test set, intra-class cosine distance averaged 0.480 ± 0.304 over 737 pairs, while inter-class cosine distance averaged 0.962 ± 0.364 over the same number of sampled pairs. The gap is clear enough to show strong separation and compactness, but the wide spreads explain the remaining false rejects and the overlap between visually similar identities. In short, the loss induced a discriminative geometry, not a perfectly collapsed one, and the residual structure mainly reflects pose and illumination variation.
 
 ---
 

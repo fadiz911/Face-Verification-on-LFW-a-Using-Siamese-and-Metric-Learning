@@ -1,0 +1,45 @@
+{
+  "selected_identities": [
+    "Amelie_Mauresmo",
+    "Dominique_de_Villepin",
+    "Paul_Martin",
+    "Alvaro_Uribe",
+    "Ann_Veneman",
+    "Ian_Thorpe",
+    "Leonid_Kuchma",
+    "Robert_Redford",
+    "Tang_Jiaxuan",
+    "Donald_Rumsfeld",
+    "Elsa_Zylberstein",
+    "Emma_Watson",
+    "Jennifer_Capriati",
+    "Muhammad_Ali",
+    "Nancy_Pelosi",
+    "Tom_Cruise",
+    "William_Macy",
+    "Amanda_Bynes",
+    "Ben_Affleck",
+    "Bill_McBride",
+    "Eliane_Karp",
+    "Elizabeth_Smart",
+    "George_Robertson",
+    "Gerry_Adams",
+    "Gilberto_Rodriguez_Orejuela"
+  ],
+  "n_selected_identities": 25,
+  "n_selected_embeddings": 129,
+  "n_all_test_embeddings": 775,
+  "perplexity": 20,
+  "intra_class": {
+    "count": 737,
+    "mean": 0.48033198714256287,
+    "std": 0.30351221561431885,
+    "median": 0.4183140993118286
+  },
+  "inter_class": {
+    "count": 737,
+    "mean": 0.9618236422538757,
+    "std": 0.36365795135498047,
+    "median": 1.0030304193496704
+  }
+}
